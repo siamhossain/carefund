@@ -9,6 +9,9 @@ Requires Node 24+ and PostgreSQL 16 with a `carefund` user owning `carefund_dev`
 ```bash
 cp .env.example .env    # fill in passwords; generate BETTER_AUTH_SECRET with: openssl rand -base64 32
 npm install             # also runs `prisma generate`
+npm run db:migrate      # apply migrations to carefund_dev (then regenerates the Prisma client)
+npm run db:seed         # optional: fictional data (seeded users cannot log in)
+npm run admin:create    # interactive: create the first admin (the only way to get one)
 npm run dev             # http://localhost:3000
 ```
 
@@ -20,3 +23,15 @@ npm run lint
 npm run typecheck
 npm run build
 ```
+
+## Auth notes
+
+- Better Auth, email + password, sessions stored in Postgres (7 days).
+- New registrations start as `PENDING_APPROVAL`; deactivated users cannot sign in and their sessions are revoked.
+- Rate limiting (stored in Postgres): 5 sign-in attempts per minute and 5 sign-ups per hour per client IP.
+- Email is not configured, so there is no self-service password reset: an admin resets passwords.
+
+**Known limitation (matters only if deployed):** the client IP comes from `X-Forwarded-For`.
+Without a reverse proxy that overwrites that header, a client can send a different fake IP on every
+request and bypass the per-IP limit. Before exposing the app, put it behind a proxy that sets the
+header and configure `advanced.ipAddress.trustedProxies` in `src/server/auth/auth.ts`.

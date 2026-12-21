@@ -1,0 +1,104 @@
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+import { auth } from "@/server/auth/auth";
+import { homeFor } from "@/server/auth/guards";
+
+import { createAdmin } from "../scripts/create-admin-core";
+
+import { resetDb, testDb } from "./helpers/db";
+
+const BASE = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+const PASSWORD = "correct horse battery";
+
+beforeEach(resetDb);
+afterAll(() => testDb.$disconnect());
+
+/** A real HTTP request through Better Auth's handler (the path the browser uses; rate limited). */
+function post(path: string, body: unknown, ip = "203.0.113.7") {
+  return auth.handler(
+    new Request(`${BASE}/api/auth${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: BASE, "x-forwarded-for": ip },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+describe("admin:create", () => {
+  it("creates an ACTIVE admin who can sign in with Better Auth", async () => {
+    await createAdmin(testDb, { name: "First Admin", email: "  Admin@Example.TEST ", password: PASSWORD });
+
+    const res = await post("/sign-in/email", { email: "admin@example.test", password: PASSWORD });
+    expect(res.status).toBe(200);
+    const session = await auth.api.getSession({ headers: new Headers({ cookie: res.headers.get("set-cookie") ?? "" }) });
+    expect(session?.user).toMatchObject({ email: "admin@example.test", role: "ADMIN", status: "ACTIVE" });
+
+    expect(await testDb.auditLog.count({ where: { action: "ADMIN_CREATED" } })).toBe(1);
+  });
+
+  it("rejects duplicate emails and short passwords", async () => {
+    await createAdmin(testDb, { name: "A", email: "a@example.test", password: PASSWORD });
+    await expect(createAdmin(testDb, { name: "B", email: "A@example.test", password: PASSWORD })).rejects.toThrow(/already exists/);
+    await expect(createAdmin(testDb, { name: "C", email: "c@example.test", password: "short" })).rejects.toThrow(/at least 10/);
+  });
+
+  it("rejects a wrong password", async () => {
+    await createAdmin(testDb, { name: "A", email: "a@example.test", password: PASSWORD });
+    expect((await post("/sign-in/email", { email: "a@example.test", password: "wrong password!" })).status).toBe(401);
+  });
+});
+
+describe("sign-up", () => {
+  it("cannot make itself an active admin", async () => {
+    const res = await post("/sign-up/email", {
+      name: "Mallory", email: "mallory@example.test", password: PASSWORD, role: "ADMIN", status: "ACTIVE",
+    });
+    const user = await testDb.user.findUnique({ where: { email: "mallory@example.test" } });
+    if (res.ok) {
+      expect(user).toMatchObject({ role: "DONOR", status: "PENDING_APPROVAL" });
+    } else {
+      expect(res.status).toBe(400); // rejected outright is also acceptable
+      expect(user).toBeNull();
+    }
+  });
+
+  it("starts new users as pending donors with no session", async () => {
+    const res = await post("/sign-up/email", { name: "Dina", email: "dina@example.test", password: PASSWORD });
+    expect(res.status).toBe(200);
+    const user = await testDb.user.findUniqueOrThrow({ where: { email: "dina@example.test" } });
+    expect(user).toMatchObject({ role: "DONOR", status: "PENDING_APPROVAL" });
+    expect(await testDb.session.count({ where: { userId: user.id } })).toBe(0);
+  });
+});
+
+describe("deactivated users", () => {
+  it("cannot sign in", async () => {
+    const admin = await createAdmin(testDb, { name: "A", email: "a@example.test", password: PASSWORD });
+    await testDb.user.update({ where: { id: admin.id }, data: { status: "INACTIVE" } });
+    const res = await post("/sign-in/email", { email: "a@example.test", password: PASSWORD });
+    expect(res.status).toBe(403);
+    expect(await testDb.session.count()).toBe(0);
+  });
+});
+
+describe("rate limiting", () => {
+  it("allows 5 sign-in attempts per minute per IP, then returns 429", async () => {
+    const attempt = (ip?: string) => post("/sign-in/email", { email: "nobody@example.test", password: "whatever-123" }, ip);
+    for (let i = 0; i < 5; i++) expect((await attempt()).status).toBe(401);
+    const blocked = await attempt();
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("x-retry-after"))).toBeGreaterThan(0);
+    // A different client is unaffected.
+    expect((await attempt("198.51.100.9")).status).toBe(401);
+  });
+});
+
+describe("homeFor", () => {
+  it("routes each user to the right place", () => {
+    expect(homeFor({ role: "ADMIN", status: "ACTIVE" })).toBe("/admin");
+    expect(homeFor({ role: "DONOR", status: "ACTIVE" })).toBe("/donor");
+    expect(homeFor({ role: "DONOR", status: "PENDING_APPROVAL" })).toBe("/pending");
+    expect(homeFor({ role: "DONOR", status: "REJECTED" })).toBe("/rejected");
+    expect(homeFor({ role: "DONOR", status: "INACTIVE" })).toBe("/login");
+  });
+});

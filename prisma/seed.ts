@@ -56,7 +56,7 @@ async function main() {
   await db.$executeRawUnsafe(`
     TRUNCATE "AuditLog", "ReceiptAllocation", "Receipt", "Expense", "Transfer",
              "DonationConfirmation", "MonthlyContribution", "FundAccount",
-             "Session", "Account", "Verification", "User"
+             "Session", "Account", "Verification", "RateLimit", "User"
     RESTART IDENTITY CASCADE`);
 
   // ── Users ──
