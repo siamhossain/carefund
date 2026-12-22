@@ -1,25 +1,20 @@
-import {
-  Activity, ArrowDownLeft, ArrowUpRight, BadgeCheck, CalendarRange, ChartColumn, HandCoins, Hourglass, Landmark, PiggyBank,
-  UserPlus, Wallet,
-} from "lucide-react";
+import { Activity, ArrowUpRight, BadgeCheck, CalendarRange, ChartColumn, HandCoins, Landmark, UserPlus, Wallet } from "lucide-react";
 import Link from "next/link";
 
 import { ActionButton } from "@/components/action-button";
-import { Panel, PageHeader, ProgressRing } from "@/components/ui-kit";
-import { Prisma } from "@/generated/prisma/client";
+import { FundSummaryCards } from "@/components/fund-summary";
+import { Panel, PageHeader } from "@/components/ui-kit";
 import { formatDateTime } from "@/lib/date";
-import { formatTaka } from "@/lib/money";
-import { currentPeriod, formatPeriod, periodLabel } from "@/lib/period";
+import { currentPeriod, periodLabel } from "@/lib/period";
 import { generateMonthAction } from "@/server/actions/contributions";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { generateMonth } from "@/server/services/contributions";
-import { fundOverview, monthReport, rangeReport } from "@/server/services/reports";
+import { fundSummary } from "@/server/services/reports";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
 
-const t = (d: { toFixed(n: number): string }) => formatTaka(d.toFixed(2));
 const when = (d: Date) => formatDateTime(d);
 
 function greeting() {
@@ -37,14 +32,8 @@ export default async function AdminDashboard() {
   const period = currentPeriod();
   await generateMonth(db, { period, actorId: user.id }); // auto-generate; idempotent
 
-  // Calendar month in Asia/Dhaka, as the inclusive "YYYY-MM-DD" range the Reports page uses.
-  const monthFrom = `${formatPeriod(period)}-01`;
-  const monthTo = new Date(Date.UTC(period.getUTCFullYear(), period.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
-
-  const [month, flow, fund, confirmations, registrations, activeDonors, activity] = await Promise.all([
-    monthReport(db, period),
-    rangeReport(db, monthFrom, monthTo),
-    fundOverview(db),
+  const [summary, confirmations, registrations, activeDonors, activity] = await Promise.all([
+    fundSummary(db),
     db.donationConfirmation.findMany({
       where: { status: "PENDING" }, orderBy: { submittedAt: "asc" }, take: 5,
       select: { id: true, period: true, submittedAt: true, user: { select: { name: true } } },
@@ -59,8 +48,6 @@ export default async function AdminDashboard() {
       select: { id: true, action: true, reason: true, createdAt: true, actor: { select: { name: true } } },
     }),
   ]);
-  const expected = month.totals.expected;
-  const ratio = expected.gt(0) ? Number(month.totals.paid.div(expected).toFixed(4)) : 0;
   const waiting = confirmations.length + registrations.length;
 
   return (
@@ -69,51 +56,11 @@ export default async function AdminDashboard() {
         <ActionButton action={generateMonthAction} label="Generate this month" pendingLabel="Generating…" size="sm" />
       </PageHeader>
 
-      <CashFlow
-        label={periodLabel(period)}
-        collected={month.totals.paid} toCollect={month.totals.outstanding} due={expected}
-        owing={month.counts.PARTIAL + month.counts.UNPAID}
-        spent={flow.totals.out} expenses={flow.expenses.length}
-        topCategories={flow.byCategory.slice(0, 3)}
-        reportHref={`/admin/reports?from=${monthFrom}&to=${monthTo}`}
+      <FundSummaryCards
+        summary={summary}
+        reportHref={`/admin/reports?from=${summary.range.from}&to=${summary.range.to}`}
+        accountsHref="/admin/accounts"
       />
-
-      {/* Since the start: total collected and total expenses */}
-      <div className="mt-4 grid gap-4 lg:grid-cols-5">
-        <section className="bg-brand relative overflow-hidden rounded-3xl p-6 text-white shadow-2xl shadow-blue-500/30 lg:col-span-3">
-          <div className="pointer-events-none absolute -top-16 -right-10 size-56 rounded-full bg-white/15 blur-2xl" />
-          <div className="pointer-events-none absolute -bottom-20 left-10 size-56 rounded-full bg-teal-300/25 blur-3xl" />
-          <div className="relative flex items-center gap-2 text-sm text-white/85">
-            <PiggyBank className="size-4" /> {fund.since ? `Since ${periodLabel(fund.since)}` : "Since the start"}
-          </div>
-          <div className="relative mt-4 grid gap-6 sm:grid-cols-2">
-            <div>
-              <div className="flex items-center gap-1.5 text-sm text-white/80"><ArrowDownLeft className="size-4" /> Total collection</div>
-              <div className="font-display mt-1 text-3xl font-bold tabular-nums sm:text-4xl">{t(fund.allTime.raised)}</div>
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5 text-sm text-white/80"><ArrowUpRight className="size-4" /> Total expenses</div>
-              <div className="font-display mt-1 text-3xl font-bold tabular-nums sm:text-4xl">{t(fund.allTime.expensed)}</div>
-            </div>
-          </div>
-          <Link href="/admin/accounts" className="relative mt-6 inline-flex items-center gap-1 text-xs text-white/80 hover:text-white">
-            Balance by account <ArrowUpRight className="size-3.5" />
-          </Link>
-        </section>
-
-        <section className="glass flex items-center gap-5 p-6 lg:col-span-2">
-          <ProgressRing value={ratio} label={`${Math.round(ratio * 100)}%`} sublabel="collected" />
-          <div className="grid gap-2 text-sm">
-            <div className="text-muted-foreground">{periodLabel(period)} collection</div>
-            <div className="mt-1 grid gap-1.5 text-sm">
-              <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-green-400" />{month.counts.PAID} paid</span>
-              <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-amber-400" />{month.counts.PARTIAL} partial</span>
-              <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-rose-400" />{month.counts.UNPAID} unpaid</span>
-            </div>
-          </div>
-        </section>
-      </div>
-
 
       {/* Attention + activity */}
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -188,64 +135,5 @@ export default async function AdminDashboard() {
       </div>
       <p className="mt-6 flex items-center gap-2 text-xs text-muted-foreground"><Landmark className="size-3.5" /> Balances are calculated from every receipt, expense and transfer; voided entries are ignored.</p>
     </>
-  );
-}
-
-/**
- * This month: what donors paid toward this month's dues, what is still to collect, what was
- * spent this month, and what is left in hand after those expenses (collected − expenses).
- */
-function CashFlow({ label, collected, toCollect, due, owing, spent, expenses, topCategories, reportHref }: {
-  label: string; collected: Prisma.Decimal; toCollect: Prisma.Decimal; due: Prisma.Decimal; owing: number;
-  spent: Prisma.Decimal; expenses: number; topCategories: [string, Prisma.Decimal][]; reportHref: string;
-}) {
-  const inHand = collected.minus(spent);
-  const both = collected.plus(spent);
-  const inShare = both.gt(0) ? Number(collected.div(both).toFixed(4)) * 100 : 50;
-  return (
-    <Panel
-      title={`${label} cash flow`}
-      action={<Link href={reportHref} className="text-xs text-muted-foreground hover:text-teal-300">Full report →</Link>}
-    >
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Figure icon={ArrowDownLeft} tone="text-green-300 bg-green-400/12 ring-green-300/30" label="Collected"
-          value={t(collected)} hint={`of ${t(due)} due`} />
-        <Figure icon={Hourglass} tone="text-amber-300 bg-amber-400/12 ring-amber-300/30" label="Still to collect"
-          value={t(toCollect)} hint={`${owing} donor${owing === 1 ? "" : "s"} yet to pay in full`} />
-        <Figure icon={ArrowUpRight} tone="text-rose-300 bg-rose-400/12 ring-rose-300/30" label="Expenses"
-          value={t(spent)} hint={`${expenses} expense${expenses === 1 ? "" : "s"}`} />
-        <Figure icon={Wallet} tone="text-teal-300 bg-teal-400/12 ring-teal-300/30" label="In hand after expenses"
-          value={`${inHand.isNeg() ? "−" : ""}${t(inHand.abs())}`}
-          hint="collected − expenses" valueClass={inHand.isNeg() ? "text-rose-300" : "text-teal-200"} />
-      </div>
-
-      <div className="mt-5 flex h-2.5 overflow-hidden rounded-full bg-white/10" aria-hidden>
-        {both.gt(0) && <>
-          <div className="h-full bg-gradient-to-r from-green-400 to-teal-400" style={{ width: `${inShare}%` }} />
-          <div className="h-full bg-gradient-to-r from-rose-400 to-rose-500" style={{ width: `${100 - inShare}%` }} />
-        </>}
-      </div>
-      <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
-        <span>{both.gt(0) ? `${Math.round(inShare)}% collected · ${Math.round(100 - inShare)}% spent` : "No money moved yet this month"}</span>
-        {topCategories.length > 0 && (
-          <span>Top spending: {topCategories.map(([c, a]) => `${c} ${t(a)}`).join(" · ")}</span>
-        )}
-      </div>
-    </Panel>
-  );
-}
-
-function Figure({ icon: Icon, tone, label, value, hint, valueClass = "" }: {
-  icon: typeof Wallet; tone: string; label: string; value: string; hint: string; valueClass?: string;
-}) {
-  return (
-    <div className="flex items-start gap-3 rounded-xl bg-white/[0.03] p-4">
-      <span className={`grid size-10 shrink-0 place-items-center rounded-xl ring-1 ${tone}`}><Icon className="size-5" /></span>
-      <div className="min-w-0">
-        <div className="text-xs text-muted-foreground">{label}</div>
-        <div className={`font-display mt-0.5 truncate text-xl font-semibold tabular-nums ${valueClass}`}>{value}</div>
-        <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>
-      </div>
-    </div>
   );
 }

@@ -1,5 +1,6 @@
-import { ArrowDownLeft, ArrowUpRight, CircleDollarSign, PiggyBank, Receipt, Scale } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CircleDollarSign, Receipt, Scale } from "lucide-react";
 
+import { FundSummaryCards } from "@/components/fund-summary";
 import { MonthRangeFilter, parseMonthRange, rangeLabel } from "@/components/month-range-filter";
 import { PageHeader, Panel, ProgressBar, StatTile } from "@/components/ui-kit";
 import { Prisma } from "@/generated/prisma/client";
@@ -8,7 +9,7 @@ import { formatTaka } from "@/lib/money";
 import { periodLabel } from "@/lib/period";
 import { requireActiveDonor } from "@/server/auth/guards";
 import { db } from "@/server/db";
-import { fundOverview } from "@/server/services/reports";
+import { fundOverview, fundSummary } from "@/server/services/reports";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
@@ -21,7 +22,7 @@ const pct = (part: Prisma.Decimal, whole: Prisma.Decimal) => (whole.gt(0) ? Numb
 export default async function FundPage({ searchParams }: PageProps<"/donor/fund">) {
   await requireActiveDonor();
   const range = parseMonthRange(await searchParams);
-  const fund = await fundOverview(db, range);
+  const [fund, summary] = await Promise.all([fundOverview(db, range), fundSummary(db)]);
   const peak = fund.months.reduce((m, x) => Prisma.Decimal.max(m, x.raised, x.expensed), new Prisma.Decimal(0));
 
   return (
@@ -32,16 +33,7 @@ export default async function FundPage({ searchParams }: PageProps<"/donor/fund"
         description={fund.since ? `Everything raised and spent since ${periodLabel(fund.since)}. View only.` : "Nothing has been recorded yet."}
       />
 
-      {/* All time */}
-      <section className="bg-brand relative overflow-hidden rounded-3xl p-6 text-white shadow-2xl shadow-blue-500/30">
-        <div className="pointer-events-none absolute -top-16 -right-10 size-56 rounded-full bg-white/15 blur-2xl" />
-        <div className="relative flex items-center gap-2 text-sm text-white/85"><PiggyBank className="size-4" /> In the fund now</div>
-        <div className="font-display relative mt-1 text-4xl font-bold tabular-nums sm:text-5xl">{t(fund.allTime.balance)}</div>
-        <div className="relative mt-5 grid gap-3 sm:grid-cols-2">
-          <HeroGroup title="Since the start" raised={fund.allTime.raised} spent={fund.allTime.expensed} />
-          <HeroGroup title={`This month · ${periodLabel(fund.thisMonth.period)}`} raised={fund.thisMonth.raised} spent={fund.thisMonth.expensed} />
-        </div>
-      </section>
+      <FundSummaryCards summary={summary} />
 
       <MonthRangeFilter base="/donor/fund" range={range} className="mt-6" />
 
@@ -114,24 +106,6 @@ function Bar({ label, value, peak, className }: { label: string; value: Prisma.D
         <div className={`h-full rounded-full bg-gradient-to-r ${className}`} style={{ width: `${width}%` }} />
       </div>
       <span className="text-right tabular-nums">{t(value)}</span>
-    </div>
-  );
-}
-
-function HeroGroup({ title, raised, spent }: { title: string; raised: Prisma.Decimal; spent: Prisma.Decimal }) {
-  return (
-    <div className="rounded-2xl bg-white/12 p-4 ring-1 ring-white/15 backdrop-blur">
-      <div className="text-xs font-medium text-white/85">{title}</div>
-      <div className="mt-2 grid grid-cols-2 gap-3">
-        <div>
-          <div className="flex items-center gap-1 text-xs text-white/75"><ArrowDownLeft className="size-3.5" /> Raised</div>
-          <div className="font-display text-lg font-semibold tabular-nums sm:text-xl">{t(raised)}</div>
-        </div>
-        <div>
-          <div className="flex items-center gap-1 text-xs text-white/75"><ArrowUpRight className="size-3.5" /> Spent</div>
-          <div className="font-display text-lg font-semibold tabular-nums sm:text-xl">{t(spent)}</div>
-        </div>
-      </div>
     </div>
   );
 }

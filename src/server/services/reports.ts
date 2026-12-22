@@ -238,3 +238,31 @@ export async function fundOverview(db: Db, range: { from?: Date; to?: Date } = {
     expenses: expenses.filter((e) => inRange(expenseMonth(e.date))),
   };
 }
+
+// ─── Fund summary (the dashboard cards, shared by admin and donors) ─────────
+
+/**
+ * The numbers behind the dashboard cards, identical for admin and donors:
+ * this month's dues (collected / still to collect / counts), this month's expenses,
+ * and collection and expenses since the start. Aggregates only: no personal details.
+ */
+export async function fundSummary(db: Db, now = new Date()) {
+  const period = currentPeriod(now);
+  const from = `${formatPeriod(period)}-01`;
+  const to = new Date(Date.UTC(period.getUTCFullYear(), period.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+  const [month, flow, fund] = await Promise.all([monthReport(db, period), rangeReport(db, from, to), fundOverview(db, {}, now)]);
+  return {
+    period,
+    range: { from, to },
+    month: {
+      due: month.totals.expected,
+      collected: month.totals.paid,
+      toCollect: month.totals.outstanding,
+      counts: month.counts,
+    },
+    expenses: { total: flow.totals.out, count: flow.expenses.length, topCategories: flow.byCategory.slice(0, 3) },
+    since: fund.since,
+    allTime: { collected: fund.allTime.raised, expenses: fund.allTime.expensed },
+  };
+}
+export type FundSummary = Awaited<ReturnType<typeof fundSummary>>;

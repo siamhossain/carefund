@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { recordReceipt } from "@/server/services/receipts";
-import { donorHistory, fundOverview, monthReport, overrideExpected, rangeReport } from "@/server/services/reports";
+import { donorHistory, fundOverview, fundSummary, monthReport, overrideExpected, rangeReport } from "@/server/services/reports";
 
 import { makeUser, resetDb, testDb } from "./helpers/db";
 
@@ -142,5 +142,15 @@ describe("fundOverview", () => {
     expect(f.allTime.raised.toFixed(2)).toBe("1200.00");
     const nov = await fundOverview(testDb, { from: NOV, to: NOV }, NOW);
     expect(nov.thisMonth.raised.toFixed(2)).toBe("1000.00"); // current month regardless of the filter
+  });
+
+  it("fundSummary gives the dashboard cards: this month's dues and expenses, and totals since the start", async () => {
+    const s = await fundSummary(testDb, NOW);
+    expect([s.period, s.range]).toEqual([DEC, { from: "2026-12-01", to: "2026-12-31" }]);
+    expect([s.month.due, s.month.collected, s.month.toCollect].map((d) => d.toFixed(2))).toEqual(["2300.00", "1200.00", "1100.00"]);
+    expect(s.month.counts).toMatchObject({ PAID: 1, PARTIAL: 1, UNPAID: 1 });
+    expect([s.expenses.total.toFixed(2), s.expenses.count]).toEqual(["300.00", 1]);
+    expect(s.since).toEqual(NOV);
+    expect([s.allTime.collected, s.allTime.expenses].map((d) => d.toFixed(2))).toEqual(["1200.00", "300.00"]);
   });
 });
