@@ -35,3 +35,16 @@ npm run build
 Without a reverse proxy that overwrites that header, a client can send a different fake IP on every
 request and bypass the per-IP limit. Before exposing the app, put it behind a proxy that sets the
 header and configure `advanced.ipAddress.trustedProxies` in `src/server/auth/auth.ts`.
+
+## Security notes
+
+- Every admin/donor page and every Server Action calls a guard (`requireAdmin` / `requireActiveDonor`);
+  `tests/guard-coverage.test.ts` fails the build if one is added without it.
+- Financial rows are void-only and the audit log is append-only, enforced by Postgres triggers.
+- CSV exports are admin-only, audited, and neutralize spreadsheet formula injection.
+- Security headers: clickjacking protection (`frame-ancestors 'none'`, `X-Frame-Options`), `nosniff`,
+  strict referrer and permissions policies; `X-Powered-By` removed.
+- Session cookie is `HttpOnly` + `SameSite=Lax`; it becomes `Secure` automatically when
+  `BETTER_AUTH_URL` uses `https`. Sign-in from other origins is rejected.
+- `package.json` `overrides` pin patched `effect` and `mysql2` (transitive, dev/CLI-only) so
+  `npm audit` is clean; remove them once Prisma and Better Auth ship the fixes.
