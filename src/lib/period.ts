@@ -21,3 +21,8 @@ export function addMonths(period: Date, months: number): Date {
 export function formatPeriod(period: Date): string {
   return `${period.getUTCFullYear()}-${String(period.getUTCMonth() + 1).padStart(2, "0")}`;
 }
+
+/** "December 2026" */
+export function periodLabel(period: Date): string {
+  return period.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+}

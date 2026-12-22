@@ -1,0 +1,126 @@
+import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { currentPeriod, formatPeriod } from "@/lib/period";
+
+import { ServiceError } from "./errors";
+
+type Db = Pick<PrismaClient, "$transaction" | "user" | "monthlyContribution" | "donationConfirmation" | "auditLog">;
+
+export type PaymentStatus = "UNPAID" | "PARTIAL" | "PAID";
+
+/** Paid is capped at expected by allocation rules, so OVERPAID never happens (excess stays as receipt credit). */
+export function paymentStatus(expected: Prisma.Decimal, paid: Prisma.Decimal): PaymentStatus {
+  if (paid.lte(0)) return "UNPAID";
+  return paid.lt(expected) ? "PARTIAL" : "PAID";
+}
+
+/**
+ * Create the month's obligations for ACTIVE donors approved on or before that month, snapshotting
+ * each donor's current default amount. Idempotent (UNIQUE(userId, period) + skipDuplicates).
+ * Never backfills: only the given period is created.
+ */
+export async function generateMonth(
+  db: Db,
+  { period = currentPeriod(), userId, actorId = null }: { period?: Date; userId?: string; actorId?: string | null } = {},
+) {
+  const nextMonth = new Date(Date.UTC(period.getUTCFullYear(), period.getUTCMonth() + 1, 1));
+  const DHAKA_OFFSET_MS = 6 * 3_600_000;
+  const donors = await db.user.findMany({
+    where: {
+      ...(userId ? { id: userId } : {}),
+      role: "DONOR",
+      status: "ACTIVE",
+      defaultAmount: { not: null },
+      // approved before the end of `period` in Asia/Dhaka
+      approvedAt: { lt: new Date(nextMonth.getTime() - DHAKA_OFFSET_MS) },
+    },
+    select: { id: true, defaultAmount: true },
+  });
+  if (donors.length === 0) return 0;
+
+  const { count } = await db.monthlyContribution.createMany({
+    data: donors.map((d) => ({ userId: d.id, period, expectedAmount: d.defaultAmount! })),
+    skipDuplicates: true,
+  });
+  if (count > 0 && !userId) {
+    await db.auditLog.create({
+      data: {
+        actorId, action: "MONTH_GENERATED", entityType: "Period", entityId: formatPeriod(period),
+        after: { created: count },
+      },
+    });
+  }
+  return count;
+}
+
+export type DonorMonth = {
+  period: Date;
+  expected: Prisma.Decimal;
+  paid: Prisma.Decimal;
+  status: PaymentStatus;
+  confirmation: { status: "PENDING" | "VERIFIED" | "REJECTED"; rejectReason: string | null } | null;
+};
+
+/** A donor's months, newest first, with paid amounts from non-voided receipts and latest confirmation. */
+export async function donorMonths(db: Db, userId: string): Promise<DonorMonth[]> {
+  const [months, confirmations] = await Promise.all([
+    db.monthlyContribution.findMany({
+      where: { userId },
+      orderBy: { period: "desc" },
+      select: {
+        period: true,
+        expectedAmount: true,
+        allocations: { where: { receipt: { voidedAt: null } }, select: { amount: true } },
+      },
+    }),
+    db.donationConfirmation.findMany({
+      where: { userId },
+      orderBy: { submittedAt: "asc" }, // later rows overwrite earlier ones below
+      select: { period: true, status: true, rejectReason: true },
+    }),
+  ]);
+  const latest = new Map(confirmations.map((c) => [c.period.getTime(), c]));
+
+  return months.map((m) => {
+    const paid = m.allocations.reduce((sum, a) => sum.plus(a.amount), new Prisma.Decimal(0));
+    const c = latest.get(m.period.getTime());
+    return {
+      period: m.period,
+      expected: m.expectedAmount,
+      paid,
+      status: paymentStatus(m.expectedAmount, paid),
+      confirmation: c ? { status: c.status, rejectReason: c.rejectReason } : null,
+    };
+  });
+}
+
+/**
+ * One-tap "I have sent this month's donation". Creates a PENDING confirmation for the current
+ * month; it changes no balances until an admin verifies it with a receipt (Phase 5).
+ */
+export async function confirmDonation(db: Db, userId: string, now = new Date()) {
+  const period = currentPeriod(now);
+  await generateMonth(db, { period, userId }); // make sure this month's obligation exists
+
+  const month = (await donorMonths(db, userId)).find((m) => m.period.getTime() === period.getTime());
+  if (!month) throw new ServiceError("You have no donation due this month.");
+  if (month.status === "PAID") throw new ServiceError("This month is already fully paid. Thank you!");
+
+  try {
+    return await db.$transaction(async (tx) => {
+      const confirmation = await tx.donationConfirmation.create({ data: { userId, period } });
+      await tx.auditLog.create({
+        data: {
+          actorId: userId, action: "DONATION_CONFIRMED", entityType: "DonationConfirmation",
+          entityId: confirmation.id, after: { period: formatPeriod(period) },
+        },
+      });
+      return confirmation;
+    });
+  } catch (err) {
+    // Partial unique index: one PENDING/VERIFIED confirmation per donor per month.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      throw new ServiceError("You have already confirmed this month. An admin will verify it soon.");
+    }
+    throw err;
+  }
+}
