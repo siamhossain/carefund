@@ -1,20 +1,21 @@
 import {
-  Activity, ArrowUpRight, BadgeCheck, CalendarRange, ChartColumn, HandCoins, Landmark, PiggyBank, TrendingUp,
-  TriangleAlert, UserPlus, Users, Wallet,
+  Activity, ArrowDownLeft, ArrowUpRight, BadgeCheck, CalendarRange, ChartColumn, HandCoins, Landmark, PiggyBank, TrendingUp,
+  Scale, TriangleAlert, UserPlus, Users, Wallet,
 } from "lucide-react";
 import Link from "next/link";
 
 import { ActionButton } from "@/components/action-button";
 import { Panel, PageHeader, ProgressRing, StatTile } from "@/components/ui-kit";
+import { Prisma } from "@/generated/prisma/client";
+import { formatDateTime } from "@/lib/date";
 import { formatTaka } from "@/lib/money";
-import { currentPeriod, periodLabel } from "@/lib/period";
+import { currentPeriod, formatPeriod, periodLabel } from "@/lib/period";
 import { generateMonthAction } from "@/server/actions/contributions";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { generateMonth } from "@/server/services/contributions";
 import { accountBalances, totalBalance } from "@/server/services/ledger";
-import { monthReport } from "@/server/services/reports";
-import { formatDateTime } from "@/lib/date";
+import { monthReport, rangeReport } from "@/server/services/reports";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
@@ -37,8 +38,13 @@ export default async function AdminDashboard() {
   const period = currentPeriod();
   await generateMonth(db, { period, actorId: user.id }); // auto-generate; idempotent
 
-  const [month, balances, confirmations, registrations, activeDonors, activity] = await Promise.all([
+  // Calendar month in Asia/Dhaka, as the inclusive "YYYY-MM-DD" range the Reports page uses.
+  const monthFrom = `${formatPeriod(period)}-01`;
+  const monthTo = new Date(Date.UTC(period.getUTCFullYear(), period.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+
+  const [month, flow, balances, confirmations, registrations, activeDonors, activity] = await Promise.all([
     monthReport(db, period),
+    rangeReport(db, monthFrom, monthTo),
     accountBalances(db),
     db.donationConfirmation.findMany({
       where: { status: "PENDING" }, orderBy: { submittedAt: "asc" }, take: 5,
@@ -98,6 +104,14 @@ export default async function AdminDashboard() {
           </div>
         </section>
       </div>
+
+      <CashFlow
+        label={periodLabel(period)}
+        raised={flow.totals.in} spent={flow.totals.out} net={flow.totals.net}
+        receipts={flow.receipts.length} expenses={flow.expenses.length}
+        topCategories={flow.byCategory.slice(0, 3)}
+        reportHref={`/admin/reports?from=${monthFrom}&to=${monthTo}`}
+      />
 
       {/* KPI tiles */}
       <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -172,5 +186,59 @@ export default async function AdminDashboard() {
       </div>
       <p className="mt-6 flex items-center gap-2 text-xs text-muted-foreground"><Landmark className="size-3.5" /> Balances are calculated from every receipt, expense and transfer; voided entries are ignored.</p>
     </>
+  );
+}
+
+/** This month's money in (receipts received) vs money out (expenses), whatever month they belong to. */
+function CashFlow({ label, raised, spent, net, receipts, expenses, topCategories, reportHref }: {
+  label: string; raised: Prisma.Decimal; spent: Prisma.Decimal; net: Prisma.Decimal; receipts: number; expenses: number;
+  topCategories: [string, Prisma.Decimal][]; reportHref: string;
+}) {
+  const both = raised.plus(spent);
+  const inShare = both.gt(0) ? Number(raised.div(both).toFixed(4)) * 100 : 50;
+  return (
+    <Panel
+      title={`${label} cash flow`}
+      className="mt-4"
+      action={<Link href={reportHref} className="text-xs text-muted-foreground hover:text-teal-300">Full report →</Link>}
+    >
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Figure icon={ArrowDownLeft} tone="text-green-300 bg-green-400/12 ring-green-300/30" label="Fund raised"
+          value={t(raised)} hint={`${receipts} receipt${receipts === 1 ? "" : "s"}`} />
+        <Figure icon={ArrowUpRight} tone="text-rose-300 bg-rose-400/12 ring-rose-300/30" label="Expensed"
+          value={t(spent)} hint={`${expenses} expense${expenses === 1 ? "" : "s"}`} />
+        <Figure icon={Scale} tone="text-teal-300 bg-teal-400/12 ring-teal-300/30" label="Net this month"
+          value={`${net.isNeg() ? "−" : "+"}${t(net.abs())}`}
+          hint={net.isNeg() ? "spent more than raised" : "added to the fund"} valueClass={net.isNeg() ? "text-rose-300" : "text-green-300"} />
+      </div>
+
+      <div className="mt-5 flex h-2.5 overflow-hidden rounded-full bg-white/10" aria-hidden>
+        {both.gt(0) && <>
+          <div className="h-full bg-gradient-to-r from-green-400 to-teal-400" style={{ width: `${inShare}%` }} />
+          <div className="h-full bg-gradient-to-r from-rose-400 to-rose-500" style={{ width: `${100 - inShare}%` }} />
+        </>}
+      </div>
+      <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+        <span>{both.gt(0) ? `${Math.round(inShare)}% in · ${Math.round(100 - inShare)}% out` : "No money moved yet this month"}</span>
+        {topCategories.length > 0 && (
+          <span>Top spending: {topCategories.map(([c, a]) => `${c} ${t(a)}`).join(" · ")}</span>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+function Figure({ icon: Icon, tone, label, value, hint, valueClass = "" }: {
+  icon: typeof Scale; tone: string; label: string; value: string; hint: string; valueClass?: string;
+}) {
+  return (
+    <div className="flex items-start gap-3 rounded-xl bg-white/[0.03] p-4">
+      <span className={`grid size-10 shrink-0 place-items-center rounded-xl ring-1 ${tone}`}><Icon className="size-5" /></span>
+      <div className="min-w-0">
+        <div className="text-xs text-muted-foreground">{label}</div>
+        <div className={`font-display mt-0.5 truncate text-xl font-semibold tabular-nums ${valueClass}`}>{value}</div>
+        <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>
+      </div>
+    </div>
   );
 }
