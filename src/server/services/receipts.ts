@@ -9,7 +9,6 @@ type Db = Pick<PrismaClient, "$transaction">;
 export type ReceiptInput = {
   amount: string; // normalized "1500.00"
   accountId: string;
-  channel: "BKASH" | "BANK";
   receivedAt: Date;
   reference?: string | null;
 };
@@ -46,18 +45,20 @@ async function contributionFor(tx: Tx, userId: string, period: Date) {
   return c.id;
 }
 
-async function assertAccount(tx: Tx, accountId: string) {
-  const a = await tx.fundAccount.findUnique({ where: { id: accountId }, select: { active: true } });
+/** The account must be active; the payment channel follows from its type (bKash account → bKash). */
+async function channelFor(tx: Tx, accountId: string) {
+  const a = await tx.fundAccount.findUnique({ where: { id: accountId }, select: { active: true, type: true } });
   if (!a?.active) throw new ServiceError("Choose an active fund account.");
+  return a.type === "BKASH" ? "BKASH" : "BANK";
 }
 
 async function createReceipt(
   tx: Tx, actorId: string, userId: string, period: Date, input: ReceiptInput, confirmationId: string | null, action: string,
 ) {
-  await assertAccount(tx, input.accountId);
+  const channel = await channelFor(tx, input.accountId);
   const contributionId = await contributionFor(tx, userId, period);
   const receipt = await tx.receipt.create({
-    data: { ...input, userId, confirmationId, recordedById: actorId },
+    data: { ...input, channel, userId, confirmationId, recordedById: actorId },
   });
   const allocated = await allocate(tx, receipt.id, contributionId, new Prisma.Decimal(input.amount));
   const credit = new Prisma.Decimal(input.amount).minus(allocated);

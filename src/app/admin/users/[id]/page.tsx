@@ -175,7 +175,7 @@ export default async function DonorDetailPage({ params, searchParams }: PageProp
                   <div className="min-w-0">
                     <div className={`font-display font-semibold tabular-nums ${r.voidedAt ? "line-through" : ""}`}>{t(r.amount)}</div>
                     <div className="text-xs text-muted-foreground">
-                      {day(r.receivedAt)} · {r.account.name} · {r.channel === "BKASH" ? "bKash" : "Bank"}
+                      {day(r.receivedAt)} · {r.account.name}
                       {r.reference && <> · ref {r.reference}</>}
                     </div>
                     {r.allocations.length > 0 && (

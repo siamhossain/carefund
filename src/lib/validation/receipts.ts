@@ -20,7 +20,6 @@ export const receivedOnSchema = z
 const receiptFields = {
   amount: amountSchema,
   accountId: id("a fund account"),
-  channel: z.enum(["BKASH", "BANK"], "Choose bKash or bank"),
   receivedAt: receivedOnSchema,
   reference: z.string().trim().max(100).optional().transform((v) => v || null),
 };

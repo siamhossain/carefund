@@ -22,12 +22,22 @@ beforeEach(async () => {
     await testDb.monthlyContribution.create({ data: { userId: DONOR, period, expectedAmount: "1000.00" } });
   }
   const account = await testDb.fundAccount.create({ data: { name: "bKash", type: "BKASH" } });
-  input = (amount) => ({ amount, accountId: account.id, channel: "BKASH", receivedAt: new Date(), reference: "TRX1" });
+  input = (amount) => ({ amount, accountId: account.id, receivedAt: new Date(), reference: "TRX1" });
 });
 afterAll(() => testDb.$disconnect());
 
 const month = async (period: Date) => (await donorMonths(testDb, DONOR)).find((m) => m.period.getTime() === period.getTime())!;
 const confirm = () => testDb.donationConfirmation.create({ data: { userId: DONOR, period: DEC } });
+
+describe("payment channel", () => {
+  it("follows the account type: bKash account → BKASH, anything else → BANK", async () => {
+    const { receipt } = await recordReceipt(testDb, admin.id, DONOR, DEC, input("100.00"));
+    expect(receipt.channel).toBe("BKASH");
+    const bank = await testDb.fundAccount.create({ data: { name: "Bank", type: "BANK" } });
+    const r2 = await recordReceipt(testDb, admin.id, DONOR, DEC, { ...input("100.00"), accountId: bank.id });
+    expect(r2.receipt.channel).toBe("BANK");
+  });
+});
 
 describe("verifyConfirmation", () => {
   it("marks it verified, records the receipt and pays the month, atomically and audited", async () => {

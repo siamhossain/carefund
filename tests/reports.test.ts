@@ -21,7 +21,7 @@ beforeEach(async () => {
 afterAll(() => testDb.$disconnect());
 
 const pay = (userId: string, amount: string, receivedAt: Date) =>
-  recordReceipt(testDb, admin.id, userId, DEC, { amount, accountId, channel: "BKASH", receivedAt, reference: null });
+  recordReceipt(testDb, admin.id, userId, DEC, { amount, accountId, receivedAt, reference: null });
 
 describe("monthReport", () => {
   it("totals what is due, paid and outstanding, with status counts", async () => {
@@ -74,7 +74,7 @@ describe("donorHistory", () => {
   beforeEach(async () => {
     await testDb.monthlyContribution.create({ data: { userId: "a", period: NOV, expectedAmount: "1000.00" } });
     await recordReceipt(testDb, admin.id, "a", NOV, {
-      amount: "1000.00", accountId, channel: "BANK", receivedAt: new Date("2026-11-30T23:59:00+06:00"), reference: null,
+      amount: "1000.00", accountId, receivedAt: new Date("2026-11-30T23:59:00+06:00"), reference: null,
     });
     await pay("a", "1200.00", new Date("2026-12-01T00:00:00+06:00")); // 200 over → credit
   });

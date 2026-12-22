@@ -59,7 +59,7 @@ export default async function ReceiptsPage() {
                     <span className="font-medium">{r.user.name}</span>{" "}
                     <span className={`tabular-nums ${r.voidedAt ? "line-through" : ""}`}>{formatTaka(r.amount)}</span>
                     <div className="text-sm text-muted-foreground">
-                      {r.receivedAt.toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })} · {r.channel === "BKASH" ? "bKash" : "Bank"} → {r.account.name}
+                      {r.receivedAt.toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })} · {r.account.name}
                       {r.reference ? ` · ${r.reference}` : ""}
                     </div>
                     <div className="text-sm text-muted-foreground">
