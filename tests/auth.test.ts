@@ -4,6 +4,7 @@ import { auth } from "@/server/auth/auth";
 import { homeFor } from "@/server/auth/guards";
 
 import { createAdmin } from "../scripts/create-admin-core";
+import { resetPassword } from "../scripts/reset-password-core";
 
 import { resetDb, testDb } from "./helpers/db";
 
@@ -79,6 +80,26 @@ describe("deactivated users", () => {
     const res = await post("/sign-in/email", { email: "a@example.test", password: PASSWORD });
     expect(res.status).toBe(403);
     expect(await testDb.session.count()).toBe(0);
+  });
+});
+
+describe("user:reset-password", () => {
+  it("sets a new password, revokes sessions and audits", async () => {
+    await createAdmin(testDb, { name: "A", email: "a@example.test", password: PASSWORD });
+    expect((await post("/sign-in/email", { email: "a@example.test", password: PASSWORD })).status).toBe(200);
+    expect(await testDb.session.count()).toBe(1);
+
+    await resetPassword(testDb, { email: "A@example.test", password: "a brand new password" });
+    expect(await testDb.session.count()).toBe(0);
+    expect((await post("/sign-in/email", { email: "a@example.test", password: PASSWORD }, "192.0.2.10")).status).toBe(401);
+    expect((await post("/sign-in/email", { email: "a@example.test", password: "a brand new password" }, "192.0.2.11")).status).toBe(200);
+    expect(await testDb.auditLog.count({ where: { action: "PASSWORD_RESET" } })).toBe(1);
+  });
+
+  it("rejects unknown emails and short passwords", async () => {
+    await expect(resetPassword(testDb, { email: "x@example.test", password: "long enough pw" })).rejects.toThrow(/No user/);
+    await createAdmin(testDb, { name: "A", email: "a@example.test", password: PASSWORD });
+    await expect(resetPassword(testDb, { email: "a@example.test", password: "short" })).rejects.toThrow(/at least 10/);
   });
 });
 
