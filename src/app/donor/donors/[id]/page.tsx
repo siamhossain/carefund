@@ -1,10 +1,10 @@
-import { ArrowLeft, CalendarCheck2, HandCoins, PiggyBank, Wallet } from "lucide-react";
-import Link from "next/link";
+import { CalendarCheck2, HandCoins, PiggyBank, Wallet } from "lucide-react";
 import { notFound } from "next/navigation";
 
 import { MonthRangeFilter, parseMonthRange } from "@/components/month-range-filter";
 import { StatusBadge } from "@/components/status-badge";
-import { PageHeader, Panel, ProgressBar, StatTile } from "@/components/ui-kit";
+import { ScreenHeader } from "@/components/screen-header";
+import { Panel, ProgressBar, StatTile } from "@/components/ui-kit";
 import { formatDate } from "@/lib/date";
 import { formatTaka } from "@/lib/money";
 import { periodLabel } from "@/lib/period";
@@ -35,14 +35,10 @@ export default async function DonorHistoryPage({ params, searchParams }: PagePro
 
   return (
     <>
-      <Link href="/donor/donors" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-teal-300">
-        <ArrowLeft className="size-4" /> All donors
-      </Link>
-
-      <PageHeader
-        eyebrow={me ? "Your payments" : "Donor"}
-        title={me ? `${user.name} (you)` : user.name}
-        description={[
+      <ScreenHeader
+        back={me ? "/donor" : "/donor/donors"}
+        title={me ? "My payments" : user.name}
+        subtitle={[
           user.defaultAmount ? `${t(user.defaultAmount)} per month` : null,
           user.approvedAt ? `donor since ${periodLabel(user.approvedAt)}` : null,
           user.status === "INACTIVE" ? "no longer active" : null,
@@ -51,7 +47,7 @@ export default async function DonorHistoryPage({ params, searchParams }: PagePro
 
       <MonthRangeFilter base={`/donor/donors/${user.id}`} range={range} />
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile icon={Wallet} tone="sky" label="Due" value={t(totals.expected)} />
         <StatTile icon={HandCoins} tone="green" label="Paid" value={t(totals.paid)} />
         <StatTile icon={PiggyBank} tone="blue" label="Still owed" value={t(totals.outstanding)} />

@@ -28,7 +28,7 @@ export function FundSummaryCards({ summary: s, reportHref, accountsHref }: {
         title={`${label} cash flow`}
         action={reportHref && <Link href={reportHref} className="text-xs text-muted-foreground hover:text-teal-300">Full report →</Link>}
       >
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <Figure icon={ArrowDownLeft} tone="text-green-300 bg-green-400/12 ring-green-300/30" label="Collected"
             value={t(s.month.collected)} hint={`of ${t(s.month.due)} due`} />
           <Figure icon={Hourglass} tone="text-amber-300 bg-amber-400/12 ring-amber-300/30" label="Still to collect"
@@ -92,11 +92,11 @@ function Figure({ icon: Icon, tone, label, value, hint, valueClass = "" }: {
   icon: typeof Wallet; tone: string; label: string; value: string; hint: string; valueClass?: string;
 }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl bg-white/[0.03] p-4">
-      <span className={`grid size-10 shrink-0 place-items-center rounded-xl ring-1 ${tone}`}><Icon className="size-5" /></span>
+    <div className="flex flex-col items-start gap-2 rounded-xl bg-white/[0.03] p-3 sm:flex-row sm:gap-3 sm:p-4">
+      <span className={`grid size-9 shrink-0 place-items-center rounded-xl ring-1 sm:size-10 ${tone}`}><Icon className="size-5" /></span>
       <div className="min-w-0">
         <div className="text-xs text-muted-foreground">{label}</div>
-        <div className={`font-display mt-0.5 truncate text-xl font-semibold tabular-nums ${valueClass}`}>{value}</div>
+        <div className={`font-display mt-0.5 truncate text-lg font-semibold sm:text-xl tabular-nums ${valueClass}`}>{value}</div>
         <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>
       </div>
     </div>

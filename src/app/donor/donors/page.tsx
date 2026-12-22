@@ -4,7 +4,8 @@ import Link from "next/link";
 import { TextInput } from "@/components/action-form";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
-import { PageHeader, Panel, ProgressBar } from "@/components/ui-kit";
+import { ScreenHeader } from "@/components/screen-header";
+import { Panel, ProgressBar } from "@/components/ui-kit";
 import { formatTaka } from "@/lib/money";
 import { addMonths, currentPeriod, formatPeriod, periodLabel } from "@/lib/period";
 import { periodSchema } from "@/lib/validation/receipts";
@@ -31,12 +32,12 @@ export default async function DonorsPage({ searchParams }: PageProps<"/donor/don
 
   return (
     <>
-      <PageHeader eyebrow="Donors" title={periodLabel(period)} description="Who has paid this month. View only.">
-        <div className="flex items-center gap-1">
+      <ScreenHeader title="Donors" subtitle={`Who has paid in ${periodLabel(period)} · view only`} />
+      <div className="glass mb-4 flex items-center justify-between gap-1 p-1.5">
           <Link href={href(addMonths(period, -1))} aria-label="Previous month" className="grid size-9 place-items-center rounded-lg ring-1 ring-white/10 hover:bg-white/5">
             <ChevronLeft className="size-4" />
           </Link>
-          <form action="/donor/donors" className="flex items-center gap-1">
+          <form action="/donor/donors" className="flex min-w-0 items-center gap-1">
             <TextInput name="period" type="month" defaultValue={formatPeriod(period)} max={formatPeriod(now)} aria-label="Month" />
             <Button type="submit" size="sm" variant="outline">Go</Button>
           </form>
@@ -45,8 +46,7 @@ export default async function DonorsPage({ searchParams }: PageProps<"/donor/don
               <ChevronRight className="size-4" />
             </Link>
           ) : <span className="size-9" />}
-        </div>
-      </PageHeader>
+      </div>
 
       <Panel>
         <div className="flex flex-wrap items-end justify-between gap-3">

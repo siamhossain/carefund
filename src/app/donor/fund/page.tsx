@@ -1,15 +1,15 @@
 import { ArrowDownLeft, ArrowUpRight, CircleDollarSign, Receipt, Scale } from "lucide-react";
 
-import { FundSummaryCards } from "@/components/fund-summary";
 import { MonthRangeFilter, parseMonthRange, rangeLabel } from "@/components/month-range-filter";
-import { PageHeader, Panel, ProgressBar, StatTile } from "@/components/ui-kit";
+import { ScreenHeader } from "@/components/screen-header";
+import { Panel, ProgressBar, StatTile } from "@/components/ui-kit";
 import { Prisma } from "@/generated/prisma/client";
 import { formatDate } from "@/lib/date";
 import { formatTaka } from "@/lib/money";
 import { periodLabel } from "@/lib/period";
 import { requireActiveDonor } from "@/server/auth/guards";
 import { db } from "@/server/db";
-import { fundOverview, fundSummary } from "@/server/services/reports";
+import { fundOverview } from "@/server/services/reports";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
@@ -22,23 +22,17 @@ const pct = (part: Prisma.Decimal, whole: Prisma.Decimal) => (whole.gt(0) ? Numb
 export default async function FundPage({ searchParams }: PageProps<"/donor/fund">) {
   await requireActiveDonor();
   const range = parseMonthRange(await searchParams);
-  const [fund, summary] = await Promise.all([fundOverview(db, range), fundSummary(db)]);
+  const fund = await fundOverview(db, range);
   const peak = fund.months.reduce((m, x) => Prisma.Decimal.max(m, x.raised, x.expensed), new Prisma.Decimal(0));
 
   return (
     <>
-      <PageHeader
-        eyebrow="Fund overview"
-        title="Where the money goes"
-        description={fund.since ? `Everything raised and spent since ${periodLabel(fund.since)}. View only.` : "Nothing has been recorded yet."}
-      />
+      <ScreenHeader title="Fund history" subtitle={fund.since ? `Raised and spent since ${periodLabel(fund.since)} · view only` : "Nothing has been recorded yet."} />
 
-      <FundSummaryCards summary={summary} />
-
-      <MonthRangeFilter base="/donor/fund" range={range} className="mt-6" />
+      <MonthRangeFilter base="/donor/fund" range={range} />
 
       {/* Selected range */}
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile icon={ArrowDownLeft} tone="green" label="Raised" value={t(fund.range.raised)} hint={rangeLabel(range)} />
         <StatTile icon={ArrowUpRight} tone="blue" label="Expensed" value={t(fund.range.expensed)} hint={rangeLabel(range)} />
         <StatTile icon={Scale} tone="teal" label="Net" value={signed(fund.range.net)} hint={fund.range.net.isNeg() ? "spent more than raised" : "added to the fund"} />

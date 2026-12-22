@@ -36,11 +36,11 @@ export function StatTile({ icon, tone, label, value, hint }: {
   icon: LucideIcon; tone?: Tone; label: string; value: string; hint?: string;
 }) {
   return (
-    <div className="glass flex items-start gap-4 p-4">
+    <div className="glass flex flex-col items-start gap-2 p-3 sm:flex-row sm:gap-4 sm:p-4">
       <IconBadge icon={icon} tone={tone} />
       <div className="min-w-0">
         <div className="text-xs text-muted-foreground">{label}</div>
-        <div className="font-display mt-0.5 truncate text-xl font-semibold tabular-nums">{value}</div>
+        <div className="font-display mt-0.5 truncate text-lg font-semibold sm:text-xl tabular-nums">{value}</div>
         {hint && <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>}
       </div>
     </div>
