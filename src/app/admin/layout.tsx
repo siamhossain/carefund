@@ -8,7 +8,14 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const { user } = await requireAdmin();
   return (
     <>
-      <AppHeader title="Admin" userName={user.name} />
+      <AppHeader
+        title="Admin"
+        userName={user.name}
+        links={[
+          { href: "/admin", label: "Dashboard" },
+          { href: "/admin/users", label: "Users" },
+        ]}
+      />
       <div className="mx-auto w-full max-w-5xl flex-1 p-4">{children}</div>
     </>
   );

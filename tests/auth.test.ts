@@ -51,7 +51,8 @@ describe("admin:create", () => {
 describe("sign-up", () => {
   it("cannot make itself an active admin", async () => {
     const res = await post("/sign-up/email", {
-      name: "Mallory", email: "mallory@example.test", password: PASSWORD, role: "ADMIN", status: "ACTIVE",
+      name: "Mallory", email: "mallory@example.test", password: PASSWORD, phone: "01712345678", proposedAmount: "100",
+      role: "ADMIN", status: "ACTIVE",
     });
     const user = await testDb.user.findUnique({ where: { email: "mallory@example.test" } });
     if (res.ok) {
@@ -63,7 +64,7 @@ describe("sign-up", () => {
   });
 
   it("starts new users as pending donors with no session", async () => {
-    const res = await post("/sign-up/email", { name: "Dina", email: "dina@example.test", password: PASSWORD });
+    const res = await post("/sign-up/email", { name: "Dina", email: "dina@example.test", password: PASSWORD, phone: "01812345678", proposedAmount: "500" });
     expect(res.status).toBe(200);
     const user = await testDb.user.findUniqueOrThrow({ where: { email: "dina@example.test" } });
     expect(user).toMatchObject({ role: "DONOR", status: "PENDING_APPROVAL" });

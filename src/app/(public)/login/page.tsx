@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,6 +28,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             </p>
           )}
           <LoginForm />
+          <p className="text-sm text-muted-foreground">
+            New donor? <Link href="/register" className="underline">Register</Link>
+          </p>
         </CardContent>
       </Card>
     </main>

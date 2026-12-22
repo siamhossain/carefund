@@ -6,10 +6,24 @@ import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth-rules";
+import { amountSchema, nameSchema, phoneSchema } from "@/lib/validation/users";
 import { db } from "@/server/db";
 
+/**
+ * Better Auth structuredClone()s user rows, and Prisma Decimal objects cannot be cloned, so its
+ * client returns the User money columns as plain strings. The rest of the app keeps Decimals.
+ */
+const authDb = db.$extends({
+  result: {
+    user: {
+      proposedAmount: { needs: { proposedAmount: true }, compute: (u) => u.proposedAmount?.toString() ?? null },
+      defaultAmount: { needs: { defaultAmount: true }, compute: (u) => u.defaultAmount?.toString() ?? null },
+    },
+  },
+});
+
 export const auth = betterAuth({
-  database: prismaAdapter(db, { provider: "postgresql" }),
+  database: prismaAdapter(authDb as unknown as typeof db, { provider: "postgresql" }),
 
   emailAndPassword: {
     enabled: true,
@@ -29,6 +43,10 @@ export const auth = betterAuth({
         defaultValue: "PENDING_APPROVAL",
         input: false,
       },
+      // Sent by the registration form; validated and normalized in databaseHooks.user.create.
+      // `returned: false` keeps them out of session responses.
+      phone: { type: "string", required: false, input: true, returned: false },
+      proposedAmount: { type: "string", required: false, input: true, returned: false },
     },
   },
 
@@ -51,6 +69,30 @@ export const auth = betterAuth({
   },
 
   databaseHooks: {
+    user: {
+      create: {
+        // Runs for every Better Auth sign-up (admin:create writes directly and skips this).
+        before: async (user) => {
+          const name = nameSchema.safeParse(user.name ?? "");
+          const phone = phoneSchema.safeParse(String(user.phone ?? ""));
+          const amount = amountSchema.safeParse(String(user.proposedAmount ?? ""));
+          const problem = [name, phone, amount].find((r) => !r.success);
+          if (problem && !problem.success) {
+            throw new APIError("BAD_REQUEST", { message: problem.error.issues[0].message });
+          }
+          return {
+            data: {
+              ...user,
+              name: name.data,
+              phone: phone.data,
+              proposedAmount: amount.data,
+              role: "DONOR",
+              status: "PENDING_APPROVAL",
+            },
+          };
+        },
+      },
+    },
     session: {
       create: {
         // Deactivated donors cannot sign in. Pending/rejected users may, so they can see their status page.
