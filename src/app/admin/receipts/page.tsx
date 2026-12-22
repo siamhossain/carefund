@@ -35,7 +35,7 @@ export default async function ReceiptsPage() {
           For payments without a confirmation, e.g. the rest of a partial payment. Pays the chosen month up to what is owed; any excess is kept as credit.
         </p>
         {accounts.length === 0 ? (
-          <p className="text-sm text-destructive">Add a fund account first (Phase 6).</p>
+          <p className="text-sm text-destructive">Add a fund account first (Accounts page).</p>
         ) : (
           <ActionForm action={recordReceiptAction} submit="Record">
             <Field label="Donor"><Select name="userId" options={[{ value: "", label: "Choose…" }, ...donors.map((d) => ({ value: d.id, label: d.name }))]} /></Field>

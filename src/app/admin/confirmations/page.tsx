@@ -27,7 +27,7 @@ export default async function ConfirmationsPage() {
       <p className="text-sm text-muted-foreground">
         Check each one against your bKash or bank statement. Verifying records the amount actually received.
       </p>
-      {accounts.length === 0 && <p className="text-sm text-destructive">Add a fund account first (Phase 6).</p>}
+      {accounts.length === 0 && <p className="text-sm text-destructive">Add a fund account first (Accounts page).</p>}
       {pending.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing waiting.</p>
       ) : (
