@@ -32,7 +32,8 @@ prisma/schema.prisma, migrations/, seed.ts     scripts/create-admin.ts     tests
 - DonationConfirmation: userId, period, status (PENDING|VERIFIED|REJECTED), rejectReason,
   timestamps. Partial UNIQUE(userId, period) WHERE status <> 'REJECTED' (custom SQL migration).
 - FundAccount: name, type (BANK|BKASH|OTHER), active.
-- Receipt: verified money in — userId, accountId, amount, receivedAt, channel (BKASH|BANK),
+- Receipt: verified money in — userId, accountId, amount, receivedAt, channel (BKASH|BANK; derived
+  from the account type, not asked in the form),
   reference, optional confirmationId; void fields. CHECK amount > 0.
 - ReceiptAllocation: receiptId, contributionId, amount. UNIQUE(receiptId, contributionId);
   sum(allocations) ≤ receipt amount; allocation ≤ month outstanding.
@@ -46,6 +47,8 @@ prisma/schema.prisma, migrations/, seed.ts     scripts/create-admin.ts     tests
 - Balances are derived, never stored: receipts − expenses − transfersOut + transfersIn (non-voided).
   Total = sum of accounts → transfers net to zero.
 - Corrections: never edit/delete financial rows; void (reason, actor, time, audit) and re-record.
+  ONE exception (added later): admin deleting a deactivated/rejected donor erases their money history
+  (see "Donor deletion" below).
 - Month payment status is computed: UNPAID | PARTIAL | PAID | OVERPAID-prevented.
   Overpayment: allocation capped at outstanding; excess stays as receipt's unallocated credit.
 - Monthly generation: admin button / auto on admin dashboard; createMany skipDuplicates → idempotent.
@@ -72,3 +75,76 @@ prisma/schema.prisma, migrations/, seed.ts     scripts/create-admin.ts     tests
 
 MVP = phases 0–6 + admin dashboard + one month report with CSV.
 Cut first if short on time: donor amount-change requests, advanced filters, extra reports, polish.
+
+---
+
+## Status (updated 2026-12-23)
+
+**All phases 0–9 are done.** Everything below was added afterwards, at the user's request,
+one commit per feature, all pushed to `origin main` (github.com/siamhossain/carefund, private).
+
+| Commit | What |
+|---|---|
+| 5ceeeae | Minimum password length 10 → 8 |
+| a47c383 | UI redesign: "Deep Ocean" dark glass theme, fonts, admin sidebar, rebuilt dashboards |
+| 5bc0d9a | Admin donor history page `/admin/users/[id]` with month filter; names link to it |
+| 0af045b | "Via" field removed; receipt channel derived from fund account type |
+| f4d6878 | All dates dd/mm/yyyy (`src/lib/date.ts`); custom `DateInput` replaces native date pickers |
+| 7c31d85 | Admin dashboard: this month's cash-flow card (raised / expensed / net) |
+| 560e11c | Donor read-only views: tabs Dashboard / Fund / Donors |
+| 214ac6f | Donor Fund card shows this month's raised/spent; tab "My giving" → "Dashboard" |
+| b09c81a | Admin can delete deactivated/rejected donors (erases money history) + styled confirm dialog |
+| ccae95f | Admin dashboard reorganised: monthly cash flow on top (collected / still to collect / expenses / in hand), "since the start" collection + expenses, % ring; repeats removed |
+
+Checks at last commit: typecheck, lint (0 problems), 141 tests, build — all green.
+
+### Design system (current)
+- Single dark theme "Deep Ocean" in `src/app/globals.css`: bg `#071A1F`, card `#0E252C`,
+  border `#1F3E47`, text `#E2F0F2`, muted `#94AEB5`, accent teal `#2DD4BF`, second sky `#7DD3FC`.
+- Gradient `bg-brand` = `#0E7490 → #0369A1 → #1D4ED8` (white text passes WCAG AA) — only on hero
+  cards, primary buttons, logo. Utilities: `glass`, `glow`, `gradient-text`, `font-display`.
+- Status colours are semantic only: paid = green-400, pending/partial = amber, unpaid = rose.
+- Fonts: Sora (headings), Plus Jakarta Sans (body), Hind Siliguri (Bangla).
+- Shared UI: `src/components/ui-kit.tsx` (PageHeader, StatTile, Panel, ProgressRing, ProgressBar,
+  IconBadge tones teal/sky/blue/green), `month-range-filter.tsx` (from/to month + presets),
+  `action-form.tsx` (ActionForm, Field, TextInput, Select, DateInput, ReceiptFields).
+- Admin nav: `src/components/admin-nav.tsx` (sidebar). Donor nav: `donor-nav.tsx`
+  (header tabs + phone bottom bar rendered OUTSIDE the blurred header).
+
+### Features added after the plan
+- **Admin donor history** (`/admin/users/[id]`): profile, due/paid/outstanding/credit, months
+  table, receipts with allocations; month range filter. Service `donorHistory` (reports.ts);
+  `donorMonths` takes an optional period range.
+- **Admin dashboard cash flow**: `rangeReport` for the current Dhaka month.
+- **Donor views (read-only, no actions)**: `/donor` (own giving), `/donor/fund` (all-time and
+  this-month raised/spent, balance; month filter; month-by-month bars; expense list —
+  service `fundOverview`), `/donor/donors` (month picker, everyone's paid/owed status),
+  `/donor/donors/[id]` (any member's history). Privacy: names and amounts only — never
+  email, phone, transaction references, account names or voided rows; pending/rejected users hidden.
+- **Donor deletion** (`deleteDonor` in services/users.ts): only INACTIVE or REJECTED donors
+  (active → deactivate first). Erases receipts, allocations, confirmations, monthly dues,
+  login, sessions; fund totals drop. Migration `20261222200000_allow_donor_erase` lets the
+  void-only/append-only triggers step aside ONLY inside a transaction that sets
+  `carefund.erase_donor = 'on'` (transaction-local). AuditLog rows are never deleted: the donor's
+  own entries get `actorId = NULL`; a `USER_DELETED` entry records name, contact, receipt count,
+  total paid, reason. Applied to both carefund_test and carefund_dev.
+
+### Known gaps / possible next steps
+- No **Reactivate** for deactivated donors — this is the user's practice exercise
+  (`docs/EXERCISE.md`); don't solve unless asked.
+- After a **partial** payment is verified, the donor can't confirm again that month (one
+  PENDING/VERIFIED confirmation per month); admin records the rest via Receipts.
+- Fund accounts of type OTHER (e.g. cash) are recorded with channel BANK (enum has only BKASH|BANK).
+- Month pickers (`type="month"`) still follow the browser locale; only date pickers were replaced.
+- Offered but not answered: seed safety check refusing when non-`@carefund.test` users exist.
+
+### Working conventions (user's standing rules)
+- Show the full commit message and **wait for explicit approval** before every commit/push.
+- **Never** add a Claude `Co-Authored-By` trailer or any Claude attribution to commits.
+- **Never** seed/reset/truncate `carefund_dev` without asking (a reseed once deleted the user's
+  admin). Prisma blocks `migrate reset` from agents unless the user gives explicit consent.
+  Non-destructive `prisma migrate deploy` on dev only after asking.
+- The user runs their own server on port 3000 — never stop it. For screenshots, run a separate
+  `next start -p 3100` against **carefund_test** (seed via a temp copy of prisma/seed.ts with the
+  `_dev` guard swapped to `_test`), and stop only that process afterwards.
+- Keep token use lean; reply briefly when the user says "just reply".
