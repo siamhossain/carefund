@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
-import { addMonths, formatPeriod } from "@/lib/period";
+import { addMonths, currentPeriod, formatPeriod } from "@/lib/period";
 
 import { donorMonths, type PaymentStatus, paymentStatus } from "./contributions";
 import { ServiceError } from "./errors";
@@ -166,5 +166,73 @@ export async function donorHistory(
     months: months.map((m) => ({ ...m, outstanding: Prisma.Decimal.max(m.expected.minus(m.paid), 0) })),
     receipts,
     totals: { expected, paid, outstanding, credit, fullyPaid: months.filter((m) => m.status === "PAID").length },
+  };
+}
+
+// ─── Fund overview (read-only transparency view for donors) ─────────────────
+
+export type FundMonth = {
+  period: Date; raised: Prisma.Decimal; expensed: Prisma.Decimal; net: Prisma.Decimal;
+  due: Prisma.Decimal; collected: Prisma.Decimal;
+};
+
+/**
+ * Money in (receipts, by the Dhaka month they arrived) and out (expenses, by their date) per month,
+ * plus dues vs collected. All-time totals ignore the range; months and expenses follow it.
+ * Voided rows are excluded everywhere.
+ */
+export async function fundOverview(db: Db, range: { from?: Date; to?: Date } = {}, now = new Date()) {
+  const [receipts, expenses, contributions] = await Promise.all([
+    db.receipt.findMany({ where: { voidedAt: null }, select: { amount: true, receivedAt: true } }),
+    db.expense.findMany({
+      where: { voidedAt: null },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+      select: { id: true, amount: true, date: true, category: true, description: true },
+    }),
+    db.monthlyContribution.findMany({
+      select: { period: true, expectedAmount: true, allocations: { where: { receipt: { voidedAt: null } }, select: { amount: true } } },
+    }),
+  ]);
+
+  const expenseMonth = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)); // DATE column
+  const byMonth = new Map<number, FundMonth>();
+  const row = (period: Date) => {
+    const k = period.getTime();
+    if (!byMonth.has(k)) byMonth.set(k, { period, raised: ZERO(), expensed: ZERO(), net: ZERO(), due: ZERO(), collected: ZERO() });
+    return byMonth.get(k)!;
+  };
+  for (const r of receipts) { const m = row(currentPeriod(r.receivedAt)); m.raised = m.raised.plus(r.amount); }
+  for (const e of expenses) { const m = row(expenseMonth(e.date)); m.expensed = m.expensed.plus(e.amount); }
+  for (const c of contributions) {
+    const m = row(c.period);
+    m.due = m.due.plus(c.expectedAmount);
+    m.collected = m.collected.plus(sum(c.allocations));
+  }
+
+  // Every month from the first activity to this month, so quiet months show as zero.
+  const keys = [...byMonth.keys()].sort((a, b) => a - b);
+  const first = keys.length ? new Date(keys[0]) : null;
+  const all: FundMonth[] = [];
+  if (first) {
+    for (let p = first; p <= currentPeriod(now); p = addMonths(p, 1)) all.unshift(row(p));
+  }
+  for (const m of all) m.net = m.raised.minus(m.expensed);
+
+  const inRange = (p: Date) => (!range.from || p >= range.from) && (!range.to || p <= range.to);
+  const months = all.filter((m) => inRange(m.period));
+  const total = (xs: FundMonth[], k: "raised" | "expensed" | "due" | "collected") => xs.reduce((s, m) => s.plus(m[k]), ZERO());
+  const raised = total(all, "raised");
+  const expensed = total(all, "expensed");
+
+  return {
+    since: first,
+    allTime: { raised, expensed, balance: raised.minus(expensed) },
+    months,
+    range: {
+      raised: total(months, "raised"), expensed: total(months, "expensed"),
+      net: total(months, "raised").minus(total(months, "expensed")),
+      due: total(months, "due"), collected: total(months, "collected"),
+    },
+    expenses: expenses.filter((e) => inRange(expenseMonth(e.date))),
   };
 }

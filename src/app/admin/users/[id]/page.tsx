@@ -2,28 +2,22 @@ import { ArrowLeft, CalendarCheck2, HandCoins, PiggyBank, Wallet } from "lucide-
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { Field, TextInput } from "@/components/action-form";
 import { StatusBadge } from "@/components/status-badge";
-import { Button } from "@/components/ui/button";
+import { MonthRangeFilter, parseMonthRange } from "@/components/month-range-filter";
 import { PageHeader, Panel, ProgressBar, StatTile } from "@/components/ui-kit";
 import { Prisma } from "@/generated/prisma/client";
+import { formatDate } from "@/lib/date";
 import { formatTaka } from "@/lib/money";
-import { addMonths, currentPeriod, formatPeriod, periodLabel } from "@/lib/period";
-import { periodSchema } from "@/lib/validation/receipts";
+import { formatPeriod, periodLabel } from "@/lib/period";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { donorHistory } from "@/server/services/reports";
-import { formatDate } from "@/lib/date";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
 
 const t = (d: { toFixed(n: number): string }) => formatTaka(d.toFixed(2));
 const day = (d: Date | null) => (d ? formatDate(d) : "—");
-const month = (v: string | string[] | undefined) => {
-  const r = periodSchema.safeParse(typeof v === "string" ? v : "");
-  return r.success ? r.data : undefined;
-};
 
 const USER_STATUS: Record<string, string> = {
   ACTIVE: "bg-green-400/15 text-green-300 ring-green-400/30",
@@ -37,33 +31,11 @@ export default async function DonorDetailPage({ params, searchParams }: PageProp
   await requireAdmin();
   const [{ id }, q] = await Promise.all([params, searchParams]);
 
-  let from = month(q.from);
-  let to = month(q.to);
-  if (from && to && from > to) [from, to] = [to, from];
+  const range = parseMonthRange(q);
 
-  const data = await donorHistory(db, id, { from, to });
+  const data = await donorHistory(db, id, range);
   if (!data) notFound();
   const { user, months, receipts, totals } = data;
-
-  const now = currentPeriod();
-  const base = `/admin/users/${user.id}`;
-  const link = (f?: Date, tt?: Date) => {
-    const p = new URLSearchParams();
-    if (f) p.set("from", formatPeriod(f));
-    if (tt) p.set("to", formatPeriod(tt));
-    return p.size ? `${base}?${p}` : base;
-  };
-  const presets = [
-    { label: "All time", href: link() },
-    { label: "This month", href: link(now, now) },
-    { label: "Last 3 months", href: link(addMonths(now, -2), now) },
-    { label: "Last 6 months", href: link(addMonths(now, -5), now) },
-    { label: "This year", href: link(new Date(Date.UTC(now.getUTCFullYear(), 0, 1)), now) },
-  ];
-  const current = link(from, to);
-  const rangeLabel = !from && !to ? "All time"
-    : from && to && from.getTime() === to.getTime() ? periodLabel(from)
-    : `${from ? periodLabel(from) : "Start"} – ${to ? periodLabel(to) : "now"}`;
 
   return (
     <>
@@ -87,30 +59,7 @@ export default async function DonorDetailPage({ params, searchParams }: PageProp
         {user.approvedAt && <> · donor since {day(user.approvedAt)}</>}
       </p>
 
-      {/* Month filter */}
-      <Panel className="mb-4">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <form className="flex flex-wrap items-end gap-2">
-            <Field label="From month"><TextInput name="from" type="month" defaultValue={from ? formatPeriod(from) : ""} /></Field>
-            <Field label="To month"><TextInput name="to" type="month" defaultValue={to ? formatPeriod(to) : ""} /></Field>
-            <Button type="submit" size="sm">Apply</Button>
-          </form>
-          <div className="flex flex-wrap gap-2">
-            {presets.map((p) => (
-              <Link
-                key={p.label}
-                href={p.href}
-                className={`rounded-full px-3 py-1 text-xs font-medium ring-1 transition ${
-                  p.href === current ? "bg-teal-400/15 text-teal-200 ring-teal-300/40" : "text-muted-foreground ring-white/10 hover:text-foreground hover:ring-white/20"
-                }`}
-              >
-                {p.label}
-              </Link>
-            ))}
-          </div>
-        </div>
-        <p className="mt-3 text-xs text-muted-foreground">Showing: <span className="text-foreground">{rangeLabel}</span></p>
-      </Panel>
+      <MonthRangeFilter base={`/admin/users/${user.id}`} range={range} className="mb-4" />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile icon={Wallet} tone="sky" label="Due" value={t(totals.expected)} />

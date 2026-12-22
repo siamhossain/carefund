@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { recordReceipt } from "@/server/services/receipts";
-import { donorHistory, monthReport, overrideExpected, rangeReport } from "@/server/services/reports";
+import { donorHistory, fundOverview, monthReport, overrideExpected, rangeReport } from "@/server/services/reports";
 
 import { makeUser, resetDb, testDb } from "./helpers/db";
 
@@ -101,5 +101,43 @@ describe("donorHistory", () => {
   it("returns null for unknown users and admins", async () => {
     expect(await donorHistory(testDb, "nope")).toBeNull();
     expect(await donorHistory(testDb, admin.id)).toBeNull();
+  });
+});
+
+describe("fundOverview", () => {
+  const NOV = new Date(Date.UTC(2026, 10, 1));
+  const NOW = new Date("2026-12-20T12:00:00+06:00");
+  const expense = (amount: string, date: Date, voided = false) =>
+    testDb.expense.create({
+      data: {
+        accountId, amount, date, description: "Medicine", category: "Medicine", recordedById: admin.id,
+        ...(voided ? { voidedAt: new Date(), voidedById: admin.id, voidReason: "Duplicate" } : {}),
+      },
+    });
+
+  beforeEach(async () => {
+    await pay("a", "1000.00", new Date("2026-12-02T00:00:00+06:00"));
+    await pay("b", "200.00", new Date("2026-11-30T23:59:00+06:00")); // arrives in November (Dhaka), pays December
+    await expense("300.00", new Date(Date.UTC(2026, 11, 5)));
+    await expense("999.00", new Date(Date.UTC(2026, 11, 6)), true); // voided: ignored
+  });
+
+  it("totals all time and groups money by the month it moved, ignoring voided rows", async () => {
+    const f = await fundOverview(testDb, {}, NOW);
+    expect(f.since).toEqual(NOV);
+    expect([f.allTime.raised, f.allTime.expensed, f.allTime.balance].map((d) => d.toFixed(2))).toEqual(["1200.00", "300.00", "900.00"]);
+    expect(f.months.map((m) => [m.period, m.raised.toFixed(2), m.expensed.toFixed(2), m.net.toFixed(2)])).toEqual([
+      [DEC, "1000.00", "300.00", "700.00"],
+      [NOV, "200.00", "0.00", "200.00"],
+    ]);
+    expect([f.months[0].due.toFixed(2), f.months[0].collected.toFixed(2)]).toEqual(["2300.00", "1200.00"]);
+  });
+
+  it("filters months, range totals and expenses, but keeps all-time totals", async () => {
+    const f = await fundOverview(testDb, { from: DEC, to: DEC }, NOW);
+    expect(f.months.map((m) => m.period)).toEqual([DEC]);
+    expect([f.range.raised, f.range.expensed, f.range.net].map((d) => d.toFixed(2))).toEqual(["1000.00", "300.00", "700.00"]);
+    expect(f.expenses.map((e) => e.amount.toFixed(2))).toEqual(["300.00"]);
+    expect(f.allTime.raised.toFixed(2)).toBe("1200.00");
   });
 });
