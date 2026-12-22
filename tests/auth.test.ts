@@ -40,7 +40,7 @@ describe("admin:create", () => {
   it("rejects duplicate emails and short passwords", async () => {
     await createAdmin(testDb, { name: "A", email: "a@example.test", password: PASSWORD });
     await expect(createAdmin(testDb, { name: "B", email: "A@example.test", password: PASSWORD })).rejects.toThrow(/already exists/);
-    await expect(createAdmin(testDb, { name: "C", email: "c@example.test", password: "short" })).rejects.toThrow(/at least 10/);
+    await expect(createAdmin(testDb, { name: "C", email: "c@example.test", password: "short" })).rejects.toThrow(/at least 8/);
   });
 
   it("rejects a wrong password", async () => {
@@ -99,7 +99,7 @@ describe("user:reset-password", () => {
   it("rejects unknown emails and short passwords", async () => {
     await expect(resetPassword(testDb, { email: "x@example.test", password: "long enough pw" })).rejects.toThrow(/No user/);
     await createAdmin(testDb, { name: "A", email: "a@example.test", password: PASSWORD });
-    await expect(resetPassword(testDb, { email: "a@example.test", password: "short" })).rejects.toThrow(/at least 10/);
+    await expect(resetPassword(testDb, { email: "a@example.test", password: "short" })).rejects.toThrow(/at least 8/);
   });
 });
 
