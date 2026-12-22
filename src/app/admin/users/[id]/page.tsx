@@ -13,12 +13,13 @@ import { periodSchema } from "@/lib/validation/receipts";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { donorHistory } from "@/server/services/reports";
+import { formatDate } from "@/lib/date";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
 
 const t = (d: { toFixed(n: number): string }) => formatTaka(d.toFixed(2));
-const day = (d: Date | null) => (d ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dhaka" }) : "—");
+const day = (d: Date | null) => (d ? formatDate(d) : "—");
 const month = (v: string | string[] | undefined) => {
   const r = periodSchema.safeParse(typeof v === "string" ? v : "");
   return r.success ? r.data : undefined;

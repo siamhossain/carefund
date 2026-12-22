@@ -14,12 +14,13 @@ import { db } from "@/server/db";
 import { generateMonth } from "@/server/services/contributions";
 import { accountBalances, totalBalance } from "@/server/services/ledger";
 import { monthReport } from "@/server/services/reports";
+import { formatDateTime } from "@/lib/date";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
 
 const t = (d: { toFixed(n: number): string }) => formatTaka(d.toFixed(2));
-const when = (d: Date) => d.toLocaleString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const when = (d: Date) => formatDateTime(d);
 
 function greeting() {
   const hour = (new Date().getUTCHours() + 6) % 24; // Asia/Dhaka

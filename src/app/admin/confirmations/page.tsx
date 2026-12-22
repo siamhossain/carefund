@@ -5,6 +5,7 @@ import { rejectConfirmationAction, verifyConfirmationAction } from "@/server/act
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { donorMonths } from "@/server/services/contributions";
+import { formatDate } from "@/lib/date";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
@@ -41,7 +42,7 @@ export default async function ConfirmationsPage() {
                   <span className="font-medium">{c.user.name}</span>{" "}
                   <span className="text-sm text-muted-foreground">
                     {c.user.phone} · {periodLabel(c.period)} · owes {owed ? formatTaka(owed.toFixed(2)) : "—"} · confirmed{" "}
-                    {c.submittedAt.toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })}
+                    {formatDate(c.submittedAt)}
                   </span>
                 </div>
                 {accounts.length > 0 && (

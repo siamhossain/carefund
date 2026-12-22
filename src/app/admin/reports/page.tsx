@@ -1,4 +1,4 @@
-import { TextInput } from "@/components/action-form";
+import { DateInput } from "@/components/action-form";
 import { Button } from "@/components/ui/button";
 import { formatTaka } from "@/lib/money";
 import { currentPeriod, todayInDhaka } from "@/lib/period";
@@ -6,6 +6,7 @@ import { dayStringSchema } from "@/lib/validation/receipts";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { rangeReport } from "@/server/services/reports";
+import { formatDayString } from "@/lib/date";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
@@ -31,12 +32,12 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-bold sm:text-3xl">Report</h1>
         <form className="flex flex-wrap items-end gap-2">
-          <TextInput name="from" type="date" defaultValue={from} aria-label="From" />
-          <TextInput name="to" type="date" defaultValue={to} aria-label="To" />
+          <DateInput name="from" defaultValue={from} aria-label="From" />
+          <DateInput name="to" defaultValue={to} aria-label="To" />
           <Button type="submit" size="sm" variant="outline">Show</Button>
         </form>
       </div>
-      <p className="text-sm text-muted-foreground">{from} to {to} (Asia/Dhaka), voided entries excluded.</p>
+      <p className="text-sm text-muted-foreground">{formatDayString(from)} to {formatDayString(to)} (Asia/Dhaka), voided entries excluded.</p>
 
       <div className="grid gap-2 text-sm sm:grid-cols-3">
         {[["Money in", r.totals.in], ["Money out", r.totals.out], ["Net", r.totals.net]].map(([label, v]) => (

@@ -1,16 +1,16 @@
-import { ActionForm, Field, Select, TextInput } from "@/components/action-form";
+import { ActionForm, DateInput, Field, Select, TextInput } from "@/components/action-form";
 import { formatTaka } from "@/lib/money";
 import { todayInDhaka } from "@/lib/period";
 import { createAccountAction, recordTransferAction, setAccountActiveAction, voidTransferAction } from "@/server/actions/ledger";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { accountBalances, totalBalance } from "@/server/services/ledger";
+import { formatDate } from "@/lib/date";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
 
 const TYPES = [{ value: "BKASH", label: "bKash" }, { value: "BANK", label: "Bank" }, { value: "OTHER", label: "Other (cash…)" }];
-const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 
 export default async function AccountsPage() {
   await requireAdmin();
@@ -66,7 +66,7 @@ export default async function AccountsPage() {
             <Field label="From"><Select name="fromAccountId" options={active} /></Field>
             <Field label="To"><Select name="toAccountId" options={active} defaultValue={active[1].value} /></Field>
             <Field label="Amount (৳)"><TextInput name="amount" inputMode="decimal" className="w-24" required /></Field>
-            <Field label="Date"><TextInput name="date" type="date" defaultValue={today} max={today} required /></Field>
+            <Field label="Date"><DateInput name="date" defaultValue={today} max={today} required /></Field>
             <Field label="Note"><TextInput name="note" className="w-40" /></Field>
           </ActionForm>
         )}
@@ -76,7 +76,7 @@ export default async function AccountsPage() {
             <li key={t.id} className={`flex flex-wrap items-start justify-between gap-2 p-3 text-sm ${t.voidedAt ? "opacity-60" : ""}`}>
               <div>
                 <span className={`tabular-nums font-medium ${t.voidedAt ? "line-through" : ""}`}>{formatTaka(t.amount)}</span>{" "}
-                {t.fromAccount.name} → {t.toAccount.name} · {dateOnly(t.date)}{t.note ? ` · ${t.note}` : ""}
+                {t.fromAccount.name} → {t.toAccount.name} · {formatDate(t.date, "UTC")}{t.note ? ` · ${t.note}` : ""}
                 {t.voidedAt && <div className="text-destructive">Voided: {t.voidReason}</div>}
               </div>
               {!t.voidedAt && (

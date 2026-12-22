@@ -5,6 +5,7 @@ import { currentPeriod, formatPeriod, periodLabel, todayInDhaka } from "@/lib/pe
 import { applyCreditAction, recordReceiptAction, voidReceiptAction } from "@/server/actions/receipts";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
+import { formatDate } from "@/lib/date";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
@@ -59,7 +60,7 @@ export default async function ReceiptsPage() {
                     <span className="font-medium">{r.user.name}</span>{" "}
                     <span className={`tabular-nums ${r.voidedAt ? "line-through" : ""}`}>{formatTaka(r.amount)}</span>
                     <div className="text-sm text-muted-foreground">
-                      {r.receivedAt.toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })} · {r.account.name}
+                      {formatDate(r.receivedAt)} · {r.account.name}
                       {r.reference ? ` · ${r.reference}` : ""}
                     </div>
                     <div className="text-sm text-muted-foreground">

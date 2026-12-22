@@ -1,4 +1,4 @@
-import { ActionForm, Field, Select, TextInput } from "@/components/action-form";
+import { ActionForm, DateInput, Field, Select, TextInput } from "@/components/action-form";
 import { formatTaka } from "@/lib/money";
 import { todayInDhaka } from "@/lib/period";
 import { EXPENSE_CATEGORIES } from "@/lib/validation/ledger";
@@ -6,6 +6,7 @@ import { recordExpenseAction, voidExpenseAction } from "@/server/actions/ledger"
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { accountBalances } from "@/server/services/ledger";
+import { formatDate } from "@/lib/date";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
@@ -35,7 +36,7 @@ export default async function ExpensesPage() {
           <ActionForm action={recordExpenseAction} submit="Record expense">
             <Field label="Paid from"><Select name="accountId" options={active} /></Field>
             <Field label="Amount (৳)"><TextInput name="amount" inputMode="decimal" className="w-24" required /></Field>
-            <Field label="Date"><TextInput name="date" type="date" defaultValue={today} max={today} required /></Field>
+            <Field label="Date"><DateInput name="date" defaultValue={today} max={today} required /></Field>
             <Field label="Category">
               <TextInput name="category" list="categories" defaultValue="Medicine" className="w-32" required />
               <datalist id="categories">{EXPENSE_CATEGORIES.map((c) => <option key={c} value={c} />)}</datalist>
@@ -56,7 +57,7 @@ export default async function ExpensesPage() {
                 <span className={`tabular-nums font-medium ${e.voidedAt ? "line-through" : ""}`}>{formatTaka(e.amount)}</span>{" "}
                 {e.description}
                 <div className="text-muted-foreground">
-                  {e.date.toISOString().slice(0, 10)} · {e.category} · from {e.account.name}{e.reference ? ` · ${e.reference}` : ""}
+                  {formatDate(e.date, "UTC")} · {e.category} · from {e.account.name}{e.reference ? ` · ${e.reference}` : ""}
                 </div>
                 {e.voidedAt && <div className="text-destructive">Voided: {e.voidReason}</div>}
               </div>

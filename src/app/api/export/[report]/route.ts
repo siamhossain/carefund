@@ -4,8 +4,8 @@ import { dayStringSchema, periodSchema } from "@/lib/validation/receipts";
 import { auth } from "@/server/auth/auth";
 import { db } from "@/server/db";
 import { monthReport, rangeReport } from "@/server/services/reports";
+import { formatDate as day } from "@/lib/date";
 
-const day = (d: Date, tz = "Asia/Dhaka") => d.toLocaleDateString("en-CA", { timeZone: tz }); // YYYY-MM-DD
 
 /** GET /api/export/{receipts|expenses}?from=YYYY-MM-DD&to=YYYY-MM-DD  ·  /api/export/month?period=YYYY-MM */
 export async function GET(request: Request, { params }: RouteContext<"/api/export/[report]">) {

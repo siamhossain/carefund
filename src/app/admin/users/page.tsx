@@ -6,11 +6,12 @@ import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 
 import { ApproveForm, DeactivateForm, RejectForm } from "./user-forms";
+import { formatDate } from "@/lib/date";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
 
-const date = (d: Date | null) => (d ? d.toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" }) : "—");
+const date = (d: Date | null) => (d ? formatDate(d) : "—");
 
 export default async function UsersPage() {
   await requireAdmin();
