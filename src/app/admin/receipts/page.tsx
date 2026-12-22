@@ -30,7 +30,7 @@ export default async function ReceiptsPage() {
   return (
     <div className="grid gap-8">
       <section className="grid gap-3">
-        <h1 className="text-xl font-semibold">Record money received</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">Record money received</h1>
         <p className="text-sm text-muted-foreground">
           For payments without a confirmation, e.g. the rest of a partial payment. Pays the chosen month up to what is owed; any excess is kept as credit.
         </p>
@@ -47,7 +47,7 @@ export default async function ReceiptsPage() {
 
       <section className="grid gap-3">
         <h2 className="text-lg font-semibold">Recent receipts</h2>
-        <ul className="divide-y rounded-lg border">
+        <ul className="glass divide-y divide-white/10 overflow-hidden">
           {receipts.length === 0 && <li className="p-3 text-sm text-muted-foreground">None yet.</li>}
           {receipts.map((r) => {
             const allocated = r.allocations.reduce((s, a) => s.plus(a.amount), new Prisma.Decimal(0));

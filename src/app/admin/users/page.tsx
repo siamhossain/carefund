@@ -57,7 +57,7 @@ function Section({ title, empty, children }: { title: string; empty: string; chi
   return (
     <section className="grid gap-3">
       <h2 className="text-lg font-semibold">{title}</h2>
-      {children.length ? <ul className="divide-y rounded-lg border">{children}</ul> : <p className="text-sm text-muted-foreground">{empty}</p>}
+      {children.length ? <ul className="glass divide-y divide-white/10 overflow-hidden">{children}</ul> : <p className="text-sm text-muted-foreground">{empty}</p>}
     </section>
   );
 }

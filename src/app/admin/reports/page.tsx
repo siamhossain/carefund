@@ -29,7 +29,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-xl font-semibold">Report</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">Report</h1>
         <form className="flex flex-wrap items-end gap-2">
           <TextInput name="from" type="date" defaultValue={from} aria-label="From" />
           <TextInput name="to" type="date" defaultValue={to} aria-label="To" />
@@ -40,9 +40,9 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
 
       <div className="grid gap-2 text-sm sm:grid-cols-3">
         {[["Money in", r.totals.in], ["Money out", r.totals.out], ["Net", r.totals.net]].map(([label, v]) => (
-          <div key={String(label)} className="rounded-lg border p-3">
+          <div key={String(label)} className="glass p-4">
             <div className="text-muted-foreground">{String(label)}</div>
-            <div className="text-lg font-semibold tabular-nums">{t(v as { toFixed(n: number): string })}</div>
+            <div className="font-display mt-1 text-2xl font-semibold tabular-nums">{t(v as { toFixed(n: number): string })}</div>
           </div>
         ))}
       </div>
@@ -60,12 +60,12 @@ function Breakdown({ title, rows, csv }: { title: string; rows: [string, { toFix
     <section className="grid content-start gap-2">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="font-semibold">{title}</h2>
-        <a href={csv} className="text-sm underline">Download CSV</a>
+        <a href={csv} className="text-sm font-medium text-teal-300 hover:text-teal-200">Download CSV</a>
       </div>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing in this range.</p>
       ) : (
-        <ul className="divide-y rounded-lg border text-sm">
+        <ul className="glass divide-y divide-white/10 overflow-hidden text-sm">
           {rows.map(([k, v]) => (
             <li key={k} className="flex justify-between gap-2 p-2"><span>{k}</span><span className="tabular-nums">{t(v)}</span></li>
           ))}

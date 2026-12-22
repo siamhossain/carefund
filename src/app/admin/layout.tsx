@@ -1,28 +1,40 @@
-import { AppHeader } from "@/components/app-header";
+import { AdminNav } from "@/components/admin-nav";
+import { Brand } from "@/components/brand";
+import { LogoutButton } from "@/components/logout-button";
 import { requireAdmin } from "@/server/auth/guards";
+import { db } from "@/server/db";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
 
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const { user } = await requireAdmin();
+  const [confirmations, users] = await Promise.all([
+    db.donationConfirmation.count({ where: { status: "PENDING" } }),
+    db.user.count({ where: { status: "PENDING_APPROVAL" } }),
+  ]);
+  const initials = user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+
   return (
-    <>
-      <AppHeader
-        title="Admin"
-        userName={user.name}
-        links={[
-          { href: "/admin", label: "Dashboard" },
-          { href: "/admin/months", label: "Month" },
-          { href: "/admin/confirmations", label: "Confirmations" },
-          { href: "/admin/receipts", label: "Receipts" },
-          { href: "/admin/expenses", label: "Expenses" },
-          { href: "/admin/accounts", label: "Accounts" },
-          { href: "/admin/reports", label: "Reports" },
-          { href: "/admin/users", label: "Users" },
-        ]}
-      />
-      <div className="mx-auto w-full max-w-5xl flex-1 p-4">{children}</div>
-    </>
+    <div className="flex flex-1 flex-col lg:flex-row">
+      <aside className="z-10 border-b border-white/10 bg-sidebar backdrop-blur-xl lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-b-0">
+        <div className="flex items-center justify-between gap-3 p-4 lg:p-5">
+          <Brand subtitle="Admin" />
+          <LogoutButton className="lg:hidden" />
+        </div>
+        <div className="px-3 pb-3 lg:flex-1 lg:overflow-y-auto">
+          <AdminNav counts={{ confirmations, users }} />
+        </div>
+        <div className="hidden items-center gap-3 border-t border-white/10 p-4 lg:flex">
+          <span className="grid size-9 place-items-center rounded-full bg-white/10 text-sm font-semibold">{initials}</span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-medium">{user.name}</div>
+            <div className="truncate text-xs text-muted-foreground">{user.email}</div>
+          </div>
+          <LogoutButton />
+        </div>
+      </aside>
+      <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+    </div>
   );
 }

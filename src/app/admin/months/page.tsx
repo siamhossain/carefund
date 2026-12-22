@@ -25,13 +25,13 @@ export default async function MonthPage({ searchParams }: PageProps<"/admin/mont
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-xl font-semibold">{periodLabel(period)}</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">{periodLabel(period)}</h1>
         <div className="flex flex-wrap items-end gap-2">
           <form className="flex items-end gap-2">
             <TextInput name="period" type="month" defaultValue={value} aria-label="Month" />
             <Button type="submit" size="sm" variant="outline">Show</Button>
           </form>
-          <a href={`/api/export/month?period=${value}`} className="text-sm underline">Download CSV</a>
+          <a href={`/api/export/month?period=${value}`} className="text-sm font-medium text-teal-300 hover:text-teal-200">Download CSV</a>
         </div>
       </div>
 
@@ -45,7 +45,7 @@ export default async function MonthPage({ searchParams }: PageProps<"/admin/mont
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">No obligations for this month.</p>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="glass divide-y divide-white/10 overflow-hidden">
           {rows.map((r) => (
             <li key={r.contributionId} className="flex flex-wrap items-start justify-between gap-3 p-3 text-sm">
               <div>
@@ -73,9 +73,9 @@ export default async function MonthPage({ searchParams }: PageProps<"/admin/mont
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border p-3">
+    <div className="glass p-4">
       <div className="text-muted-foreground">{label}</div>
-      <div className="text-lg font-semibold tabular-nums">{value}</div>
+      <div className="font-display mt-1 text-2xl font-semibold tabular-nums">{value}</div>
     </div>
   );
 }

@@ -34,7 +34,8 @@ export function ActionForm({ action, submit, hidden = {}, destructive, className
   );
 }
 
-const field = "h-8 rounded-md border bg-transparent px-2 text-sm";
+const field =
+  "h-9 rounded-lg border border-white/10 bg-white/5 px-3 text-sm outline-none transition focus:border-teal-400/60 focus:ring-2 focus:ring-teal-500/20 [&>option]:bg-[oklch(0.18_0.04_275)]";
 
 export function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="grid gap-1 text-xs text-muted-foreground">{label}{children}</label>;

@@ -23,7 +23,7 @@ export default async function ConfirmationsPage() {
 
   return (
     <div className="grid gap-4">
-      <h1 className="text-xl font-semibold">Donation confirmations ({pending.length})</h1>
+      <h1 className="text-2xl font-bold sm:text-3xl">Donation confirmations ({pending.length})</h1>
       <p className="text-sm text-muted-foreground">
         Check each one against your bKash or bank statement. Verifying records the amount actually received.
       </p>
@@ -31,7 +31,7 @@ export default async function ConfirmationsPage() {
       {pending.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing waiting.</p>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="glass divide-y divide-white/10 overflow-hidden">
           {await Promise.all(pending.map(async (c) => {
             const month = (await donorMonths(db, c.user.id)).find((m) => m.period.getTime() === c.period.getTime());
             const owed = month ? month.expected.minus(month.paid) : null;

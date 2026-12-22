@@ -30,10 +30,10 @@ export default async function AccountsPage() {
   return (
     <div className="grid gap-8">
       <section className="grid gap-3">
-        <h1 className="text-xl font-semibold">Fund accounts</h1>
-        <div className="overflow-x-auto rounded-lg border">
+        <h1 className="text-2xl font-bold sm:text-3xl">Fund accounts</h1>
+        <div className="glass overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left"><tr><th className="p-2">Account</th><th className="p-2">Type</th><th className="p-2 text-right">Balance</th><th className="p-2" /></tr></thead>
+            <thead className="bg-white/5 text-left text-xs tracking-wide text-muted-foreground uppercase"><tr><th className="p-2">Account</th><th className="p-2">Type</th><th className="p-2 text-right">Balance</th><th className="p-2" /></tr></thead>
             <tbody className="divide-y">
               {balances.map((b) => (
                 <tr key={b.id} className={b.active ? "" : "text-muted-foreground"}>
@@ -70,7 +70,7 @@ export default async function AccountsPage() {
             <Field label="Note"><TextInput name="note" className="w-40" /></Field>
           </ActionForm>
         )}
-        <ul className="divide-y rounded-lg border">
+        <ul className="glass divide-y divide-white/10 overflow-hidden">
           {transfers.length === 0 && <li className="p-3 text-sm text-muted-foreground">No transfers yet.</li>}
           {transfers.map((t) => (
             <li key={t.id} className={`flex flex-wrap items-start justify-between gap-2 p-3 text-sm ${t.voidedAt ? "opacity-60" : ""}`}>
