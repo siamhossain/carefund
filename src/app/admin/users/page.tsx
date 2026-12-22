@@ -5,7 +5,7 @@ import { formatTaka } from "@/lib/money";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 
-import { ApproveForm, DeactivateForm, RejectForm } from "./user-forms";
+import { ApproveForm, DeactivateForm, DeleteForm, RejectForm } from "./user-forms";
 import { formatDate } from "@/lib/date";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
@@ -21,6 +21,7 @@ export default async function UsersPage() {
     select: {
       id: true, name: true, email: true, phone: true, status: true,
       proposedAmount: true, defaultAmount: true, createdAt: true, approvedAt: true,
+      _count: { select: { receipts: true, confirmations: true } },
     },
   });
   const by = (s: (typeof users)[number]["status"]) => users.filter((u) => u.status === s);
@@ -49,10 +50,15 @@ export default async function UsersPage() {
 
       <Section title={`Rejected and deactivated (${closed.length})`} empty="None.">
         {closed.map((u) => (
-          <Row key={u.id} user={u} detail={u.status === "INACTIVE" ? "Deactivated" : "Rejected"} />
+          <Row key={u.id} user={u} detail={u.status === "INACTIVE" ? "Deactivated" : "Rejected"}>
+            <DeleteForm userId={u.id} name={u.name} receipts={u._count.receipts} confirmations={u._count.confirmations} />
+          </Row>
         ))}
       </Section>
-      <p className="text-xs text-muted-foreground">Reasons for every change are kept in the audit log.</p>
+      <p className="text-xs text-muted-foreground">
+        Reasons for every change are kept in the audit log. To delete an active donor, deactivate them first.
+        Deleting erases their payments too, so fund totals and reports go down by what they paid.
+      </p>
     </div>
   );
 }
@@ -82,3 +88,4 @@ function Row({
     </li>
   );
 }
+

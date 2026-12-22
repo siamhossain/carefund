@@ -1,4 +1,4 @@
-import type { PrismaClient, UserStatus } from "@/generated/prisma/client";
+import { Prisma, type PrismaClient, type UserStatus } from "@/generated/prisma/client";
 
 import { ServiceError } from "./errors";
 
@@ -70,5 +70,54 @@ export function rejectUser(db: Db, actorId: string, userId: string, reason: stri
 export function deactivateUser(db: Db, actorId: string, userId: string, reason: string) {
   return transition(db, {
     actorId, userId, from: "ACTIVE", to: "INACTIVE", action: "USER_DEACTIVATED", reason, revokeSessions: true,
+  });
+}
+
+/**
+ * Permanently erase a deactivated or rejected donor, including their money history:
+ * receipts (and their allocations), confirmations, monthly dues, login and sessions.
+ * Fund totals and reports drop by what they paid. Active donors must be deactivated first.
+ *
+ * The database normally forbids deleting receipts/allocations and changing the audit log.
+ * This transaction alone switches that off (carefund.erase_donor, transaction-local), and
+ * even then audit rows are kept: the donor's own entries only lose their actor link, and a
+ * USER_DELETED entry records what was erased.
+ */
+export function deleteDonor(db: Db, actorId: string, userId: string, reason: string) {
+  return db.$transaction(async (tx) => {
+    // Lock the row so nothing new (a receipt, a confirmation) can attach to it meanwhile.
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, email: true, phone: true, role: true, status: true },
+    });
+    if (!user) throw new ServiceError("User not found.");
+    if (user.role !== "DONOR") throw new ServiceError("Admin accounts cannot be deleted here.");
+    if (user.status !== "INACTIVE" && user.status !== "REJECTED") {
+      throw new ServiceError(`Deactivate ${user.name} first; only deactivated or rejected donors can be deleted.`);
+    }
+
+    const receipts = await tx.receipt.findMany({ where: { userId }, select: { amount: true, voidedAt: true } });
+    const received = receipts.filter((r) => !r.voidedAt).reduce((s, r) => s.plus(r.amount), new Prisma.Decimal(0));
+    const confirmations = await tx.donationConfirmation.count({ where: { userId } });
+
+    await tx.$queryRaw`SELECT set_config('carefund.erase_donor', 'on', true)`;
+    await tx.receiptAllocation.deleteMany({ where: { OR: [{ receipt: { userId } }, { contribution: { userId } }] } });
+    await tx.receipt.deleteMany({ where: { userId } });
+    await tx.donationConfirmation.deleteMany({ where: { userId } });
+    await tx.monthlyContribution.deleteMany({ where: { userId } });
+    await tx.auditLog.updateMany({ where: { actorId: userId }, data: { actorId: null } });
+    await tx.user.delete({ where: { id: userId } }); // sessions and login accounts cascade
+    await tx.$queryRaw`SELECT set_config('carefund.erase_donor', 'off', true)`;
+
+    await tx.auditLog.create({
+      data: {
+        actorId, action: "USER_DELETED", entityType: "User", entityId: userId, reason,
+        before: {
+          name: user.name, email: user.email, phone: user.phone, status: user.status,
+          receipts: receipts.length, receivedTotal: received.toFixed(2), confirmations,
+        },
+      },
+    });
   });
 }

@@ -2,7 +2,7 @@
 
 import { approveSchema, userReasonSchema } from "@/lib/validation/users";
 import { db } from "@/server/db";
-import { approveUser, deactivateUser, rejectUser } from "@/server/services/users";
+import { approveUser, deactivateUser, deleteDonor, rejectUser } from "@/server/services/users";
 
 import { type ActionState, adminAction } from "./shared";
 
@@ -18,4 +18,8 @@ export async function rejectUserAction(_: ActionState, formData: FormData) {
 
 export async function deactivateUserAction(_: ActionState, formData: FormData) {
   return adminAction(userReasonSchema, formData, (actor, i) => deactivateUser(db, actor, i.userId, i.reason), "Deactivated.", paths);
+}
+
+export async function deleteDonorAction(_: ActionState, formData: FormData) {
+  return adminAction(userReasonSchema, formData, (actor, i) => deleteDonor(db, actor, i.userId, i.reason), "Deleted.", paths);
 }

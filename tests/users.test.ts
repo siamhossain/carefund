@@ -1,9 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { auth } from "@/server/auth/auth";
-import { approveUser, deactivateUser, rejectUser } from "@/server/services/users";
+import { approveUser, deactivateUser, deleteDonor, rejectUser } from "@/server/services/users";
 
-import { makeUser, resetDb, testDb } from "./helpers/db";
+import { DEC_2026, makeUser, resetDb, testDb } from "./helpers/db";
 
 const BASE = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
 const PASSWORD = "correct horse battery";
@@ -124,5 +124,70 @@ describe("account lifecycle", () => {
 
   it("never changes admin accounts", async () => {
     await expect(deactivateUser(testDb, admin.id, admin.id, "oops")).rejects.toThrow(/Admin accounts/);
+  });
+});
+
+describe("deleteDonor", () => {
+  async function donorWithHistory() {
+    const admin = await makeUser({ role: "ADMIN" });
+    const donor = await makeUser();
+    const account = await testDb.fundAccount.create({ data: { name: "bKash", type: "BKASH" } });
+    const month = await testDb.monthlyContribution.create({ data: { userId: donor.id, period: DEC_2026, expectedAmount: "500.00" } });
+    const confirmation = await testDb.donationConfirmation.create({ data: { userId: donor.id, period: DEC_2026 } });
+    const receipt = await testDb.receipt.create({
+      data: {
+        userId: donor.id, accountId: account.id, amount: "700.00", receivedAt: new Date(), channel: "BKASH",
+        confirmationId: confirmation.id, recordedById: admin.id,
+      },
+    });
+    await testDb.receiptAllocation.create({ data: { receiptId: receipt.id, contributionId: month.id, amount: "500.00" } });
+    await testDb.auditLog.create({ data: { actorId: donor.id, action: "DONATION_CONFIRMED", entityType: "DonationConfirmation", entityId: confirmation.id } });
+    await testDb.session.create({ data: { id: "s1", token: "t1", userId: donor.id, expiresAt: new Date(Date.now() + 60_000) } });
+    return { admin, donor, receipt };
+  }
+
+  it("refuses active donors (deactivate first) and admins", async () => {
+    const { admin, donor } = await donorWithHistory();
+    await expect(deleteDonor(testDb, admin.id, donor.id, "x")).rejects.toThrow(/Deactivate .* first/);
+    await expect(deleteDonor(testDb, admin.id, admin.id, "x")).rejects.toThrow(/Admin accounts/);
+    expect(await testDb.user.count()).toBe(2);
+  });
+
+  it("erases a deactivated donor with their money history, keeping the audit trail", async () => {
+    const { admin, donor } = await donorWithHistory();
+    await deactivateUser(testDb, admin.id, donor.id, "Left the group");
+    await deleteDonor(testDb, admin.id, donor.id, "Asked to be removed");
+
+    expect(await testDb.user.findUnique({ where: { id: donor.id } })).toBeNull();
+    expect(await testDb.receipt.count()).toBe(0);
+    expect(await testDb.receiptAllocation.count()).toBe(0);
+    expect(await testDb.donationConfirmation.count()).toBe(0);
+    expect(await testDb.monthlyContribution.count()).toBe(0);
+    expect(await testDb.session.count()).toBe(0);
+    // The donor's own audit entry stays, without the link to the erased account.
+    expect(await testDb.auditLog.findFirst({ where: { action: "DONATION_CONFIRMED" } })).toMatchObject({ actorId: null });
+    expect(await testDb.auditLog.findFirst({ where: { action: "USER_DELETED" } })).toMatchObject({
+      actorId: admin.id, entityId: donor.id, reason: "Asked to be removed",
+      before: { name: donor.name, status: "INACTIVE", receipts: 1, receivedTotal: "700.00", confirmations: 1 },
+    });
+  });
+
+  it("deletes a rejected sign-up", async () => {
+    const admin = await makeUser({ role: "ADMIN" });
+    const pending = await testDb.user.create({ data: { id: "p1", name: "P", email: "p@x.test", status: "PENDING_APPROVAL" } });
+    await rejectUser(testDb, admin.id, pending.id, "Not a member");
+    await deleteDonor(testDb, admin.id, pending.id, "Clean up");
+    expect(await testDb.user.findUnique({ where: { id: pending.id } })).toBeNull();
+  });
+
+  it("keeps the database protections on outside a delete", async () => {
+    const { admin, donor, receipt } = await donorWithHistory();
+    await deactivateUser(testDb, admin.id, donor.id, "Left");
+    await expect(testDb.receipt.delete({ where: { id: receipt.id } })).rejects.toThrow(/cannot be deleted/);
+    await expect(testDb.auditLog.updateMany({ data: { actorId: null } })).rejects.toThrow(/append-only/);
+    await expect(testDb.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT set_config('carefund.erase_donor', 'on', true)`;
+      await tx.auditLog.deleteMany({});
+    })).rejects.toThrow(/AuditLog rows are kept/);
   });
 });
