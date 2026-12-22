@@ -131,6 +131,7 @@ describe("fundOverview", () => {
       [NOV, "200.00", "0.00", "200.00"],
     ]);
     expect([f.months[0].due.toFixed(2), f.months[0].collected.toFixed(2)]).toEqual(["2300.00", "1200.00"]);
+    expect([f.thisMonth.period, f.thisMonth.raised.toFixed(2), f.thisMonth.expensed.toFixed(2)]).toEqual([DEC, "1000.00", "300.00"]);
   });
 
   it("filters months, range totals and expenses, but keeps all-time totals", async () => {
@@ -139,5 +140,7 @@ describe("fundOverview", () => {
     expect([f.range.raised, f.range.expensed, f.range.net].map((d) => d.toFixed(2))).toEqual(["1000.00", "300.00", "700.00"]);
     expect(f.expenses.map((e) => e.amount.toFixed(2))).toEqual(["300.00"]);
     expect(f.allTime.raised.toFixed(2)).toBe("1200.00");
+    const nov = await fundOverview(testDb, { from: NOV, to: NOV }, NOW);
+    expect(nov.thisMonth.raised.toFixed(2)).toBe("1000.00"); // current month regardless of the filter
   });
 });

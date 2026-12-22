@@ -38,14 +38,8 @@ export default async function FundPage({ searchParams }: PageProps<"/donor/fund"
         <div className="relative flex items-center gap-2 text-sm text-white/85"><PiggyBank className="size-4" /> In the fund now</div>
         <div className="font-display relative mt-1 text-4xl font-bold tabular-nums sm:text-5xl">{t(fund.allTime.balance)}</div>
         <div className="relative mt-5 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl bg-white/12 p-3 backdrop-blur">
-            <div className="flex items-center gap-1.5 text-xs text-white/85"><ArrowDownLeft className="size-3.5" /> Total raised since the start</div>
-            <div className="font-display text-xl font-semibold tabular-nums">{t(fund.allTime.raised)}</div>
-          </div>
-          <div className="rounded-2xl bg-white/12 p-3 backdrop-blur">
-            <div className="flex items-center gap-1.5 text-xs text-white/85"><ArrowUpRight className="size-3.5" /> Total spent since the start</div>
-            <div className="font-display text-xl font-semibold tabular-nums">{t(fund.allTime.expensed)}</div>
-          </div>
+          <HeroGroup title="Since the start" raised={fund.allTime.raised} spent={fund.allTime.expensed} />
+          <HeroGroup title={`This month · ${periodLabel(fund.thisMonth.period)}`} raised={fund.thisMonth.raised} spent={fund.thisMonth.expensed} />
         </div>
       </section>
 
@@ -120,6 +114,24 @@ function Bar({ label, value, peak, className }: { label: string; value: Prisma.D
         <div className={`h-full rounded-full bg-gradient-to-r ${className}`} style={{ width: `${width}%` }} />
       </div>
       <span className="text-right tabular-nums">{t(value)}</span>
+    </div>
+  );
+}
+
+function HeroGroup({ title, raised, spent }: { title: string; raised: Prisma.Decimal; spent: Prisma.Decimal }) {
+  return (
+    <div className="rounded-2xl bg-white/12 p-4 ring-1 ring-white/15 backdrop-blur">
+      <div className="text-xs font-medium text-white/85">{title}</div>
+      <div className="mt-2 grid grid-cols-2 gap-3">
+        <div>
+          <div className="flex items-center gap-1 text-xs text-white/75"><ArrowDownLeft className="size-3.5" /> Raised</div>
+          <div className="font-display text-lg font-semibold tabular-nums sm:text-xl">{t(raised)}</div>
+        </div>
+        <div>
+          <div className="flex items-center gap-1 text-xs text-white/75"><ArrowUpRight className="size-3.5" /> Spent</div>
+          <div className="font-display text-lg font-semibold tabular-nums sm:text-xl">{t(spent)}</div>
+        </div>
+      </div>
     </div>
   );
 }

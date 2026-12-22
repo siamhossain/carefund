@@ -1,11 +1,11 @@
 "use client";
 
-import { HandHeart, Landmark, Users } from "lucide-react";
+import { Landmark, LayoutDashboard, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const ITEMS = [
-  { href: "/donor", label: "My giving", icon: HandHeart },
+  { href: "/donor", label: "Dashboard", icon: LayoutDashboard },
   { href: "/donor/fund", label: "Fund", icon: Landmark },
   { href: "/donor/donors", label: "Donors", icon: Users },
 ] as const;

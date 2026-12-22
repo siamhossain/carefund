@@ -227,6 +227,8 @@ export async function fundOverview(db: Db, range: { from?: Date; to?: Date } = {
   return {
     since: first,
     allTime: { raised, expensed, balance: raised.minus(expensed) },
+    // The current month, whatever range is selected (all is newest first and ends at this month).
+    thisMonth: all[0] ?? { period: currentPeriod(now), raised: ZERO(), expensed: ZERO(), net: ZERO(), due: ZERO(), collected: ZERO() },
     months,
     range: {
       raised: total(months, "raised"), expensed: total(months, "expensed"),
