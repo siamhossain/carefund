@@ -1,3 +1,6 @@
+import { ChevronRight } from "lucide-react";
+import Link from "next/link";
+
 import { formatTaka } from "@/lib/money";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
@@ -64,11 +67,13 @@ function Section({ title, empty, children }: { title: string; empty: string; chi
 
 function Row({
   user, detail, children,
-}: { user: { name: string; email: string; phone: string | null }; detail: string; children?: React.ReactNode }) {
+}: { user: { id: string; name: string; email: string; phone: string | null }; detail: string; children?: React.ReactNode }) {
   return (
     <li className="flex flex-wrap items-start justify-between gap-4 p-3">
       <div className="min-w-0">
-        <div className="font-medium">{user.name}</div>
+        <Link href={`/admin/users/${user.id}`} className="group inline-flex items-center gap-1 font-medium hover:text-teal-300">
+          {user.name}<ChevronRight className="size-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-teal-300" />
+        </Link>
         <div className="text-sm text-muted-foreground break-all">{user.email} · {user.phone ?? "no phone"}</div>
         <div className="text-sm text-muted-foreground">{detail}</div>
       </div>

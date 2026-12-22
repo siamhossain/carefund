@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { ActionForm, TextInput } from "@/components/action-form";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -49,7 +51,7 @@ export default async function MonthPage({ searchParams }: PageProps<"/admin/mont
           {rows.map((r) => (
             <li key={r.contributionId} className="flex flex-wrap items-start justify-between gap-3 p-3 text-sm">
               <div>
-                <div className="font-medium">{r.donor}{r.donorStatus !== "ACTIVE" ? " (inactive)" : ""}</div>
+                <Link href={`/admin/users/${r.userId}`} className="font-medium hover:text-teal-300 hover:underline">{r.donor}{r.donorStatus !== "ACTIVE" ? " (inactive)" : ""}</Link>
                 <div className="tabular-nums text-muted-foreground">
                   due {t(r.expected)} · paid {t(r.paid)} · owes {t(r.outstanding)}
                   {r.confirmation ? ` · confirmation ${r.confirmation.toLowerCase()}` : ""}

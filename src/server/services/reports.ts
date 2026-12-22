@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
-import { formatPeriod } from "@/lib/period";
+import { addMonths, formatPeriod } from "@/lib/period";
 
-import { type PaymentStatus, paymentStatus } from "./contributions";
+import { donorMonths, type PaymentStatus, paymentStatus } from "./contributions";
 import { ServiceError } from "./errors";
 
 type Db = Pick<PrismaClient, "$transaction" | "monthlyContribution" | "donationConfirmation" | "receipt" | "expense">;
@@ -11,7 +11,7 @@ const sum = (xs: { amount: Prisma.Decimal }[]) => xs.reduce((s, x) => s.plus(x.a
 // ─── Month view ──────────────────────────────────────────────────────────────
 
 export type MonthRow = {
-  contributionId: string; donor: string; email: string; phone: string | null; donorStatus: string;
+  contributionId: string; userId: string; donor: string; email: string; phone: string | null; donorStatus: string;
   expected: Prisma.Decimal; paid: Prisma.Decimal; outstanding: Prisma.Decimal; status: PaymentStatus;
   overrideReason: string | null; confirmation: string | null;
 };
@@ -33,7 +33,7 @@ export async function monthReport(db: Db, period: Date) {
   const months: MonthRow[] = rows.map((r) => {
     const paid = sum(r.allocations);
     return {
-      contributionId: r.id, donor: r.user.name, email: r.user.email, phone: r.user.phone, donorStatus: r.user.status,
+      contributionId: r.id, userId: r.userId, donor: r.user.name, email: r.user.email, phone: r.user.phone, donorStatus: r.user.status,
       expected: r.expectedAmount, paid, outstanding: Prisma.Decimal.max(r.expectedAmount.minus(paid), 0),
       status: paymentStatus(r.expectedAmount, paid), overrideReason: r.overrideReason, confirmation: latest.get(r.userId) ?? null,
     };
@@ -107,5 +107,64 @@ export async function rangeReport(db: Db, from: string, to: string) {
     totals: { in: totalIn, out: totalOut, net: totalIn.minus(totalOut) },
     byDonor: group(receipts, (r) => r.user.name),
     byCategory: group(expenses, (e) => e.category),
+  };
+}
+
+// ─── One donor's history ─────────────────────────────────────────────────────
+
+const DHAKA_MS = 6 * 60 * 60 * 1000;
+/** Dhaka midnight at the start of a period, as an instant. */
+const periodStart = (p: Date) => new Date(p.getTime() - DHAKA_MS);
+
+/**
+ * Everything the admin needs about one donor: months (with paid/outstanding) and receipts,
+ * optionally limited to an inclusive period range. Credit is the donor's unapplied receipt money
+ * across all time, since it can be applied to any month.
+ */
+export async function donorHistory(
+  db: Pick<PrismaClient, "user" | "monthlyContribution" | "donationConfirmation" | "receipt">,
+  userId: string,
+  range: { from?: Date; to?: Date } = {},
+) {
+  const user = await db.user.findFirst({
+    where: { id: userId, role: "DONOR" },
+    select: {
+      id: true, name: true, email: true, phone: true, status: true,
+      defaultAmount: true, proposedAmount: true, createdAt: true, approvedAt: true,
+    },
+  });
+  if (!user) return null;
+
+  const receivedAt = range.from || range.to
+    ? { gte: range.from && periodStart(range.from), lt: range.to && periodStart(addMonths(range.to, 1)) }
+    : undefined;
+  const [months, receipts, live] = await Promise.all([
+    donorMonths(db, userId, range),
+    db.receipt.findMany({
+      where: { userId, receivedAt },
+      orderBy: [{ receivedAt: "desc" }, { createdAt: "desc" }],
+      select: {
+        id: true, amount: true, receivedAt: true, channel: true, reference: true, voidedAt: true, voidReason: true,
+        account: { select: { name: true } },
+        allocations: { orderBy: { contribution: { period: "asc" } }, select: { amount: true, contribution: { select: { period: true } } } },
+      },
+    }),
+    db.receipt.findMany({
+      where: { userId, voidedAt: null },
+      select: { amount: true, allocations: { select: { amount: true } } },
+    }),
+  ]);
+
+  const total = (k: "expected" | "paid") => months.reduce((s, m) => s.plus(m[k]), ZERO());
+  const expected = total("expected");
+  const paid = total("paid");
+  const outstanding = months.reduce((s, m) => s.plus(Prisma.Decimal.max(m.expected.minus(m.paid), 0)), ZERO());
+  const credit = live.reduce((s, r) => s.plus(r.amount.minus(sum(r.allocations))), ZERO());
+
+  return {
+    user,
+    months: months.map((m) => ({ ...m, outstanding: Prisma.Decimal.max(m.expected.minus(m.paid), 0) })),
+    receipts,
+    totals: { expected, paid, outstanding, credit, fullyPaid: months.filter((m) => m.status === "PAID").length },
   };
 }

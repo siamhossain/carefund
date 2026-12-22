@@ -60,11 +60,14 @@ export type DonorMonth = {
   confirmation: { status: "PENDING" | "VERIFIED" | "REJECTED"; rejectReason: string | null } | null;
 };
 
-/** A donor's months, newest first, with paid amounts from non-voided receipts and latest confirmation. */
-export async function donorMonths(db: Db, userId: string): Promise<DonorMonth[]> {
+/** A donor's months (optionally within an inclusive period range), newest first, with paid amounts from non-voided receipts and latest confirmation. */
+export async function donorMonths(
+  db: Pick<PrismaClient, "monthlyContribution" | "donationConfirmation">, userId: string, range: { from?: Date; to?: Date } = {},
+): Promise<DonorMonth[]> {
+  const period = range.from || range.to ? { gte: range.from, lte: range.to } : undefined;
   const [months, confirmations] = await Promise.all([
     db.monthlyContribution.findMany({
-      where: { userId },
+      where: { userId, period },
       orderBy: { period: "desc" },
       select: {
         period: true,
@@ -73,7 +76,7 @@ export async function donorMonths(db: Db, userId: string): Promise<DonorMonth[]>
       },
     }),
     db.donationConfirmation.findMany({
-      where: { userId },
+      where: { userId, period },
       orderBy: { submittedAt: "asc" }, // later rows overwrite earlier ones below
       select: { period: true, status: true, rejectReason: true },
     }),

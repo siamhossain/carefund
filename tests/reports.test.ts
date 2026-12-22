@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { recordReceipt } from "@/server/services/receipts";
-import { monthReport, overrideExpected, rangeReport } from "@/server/services/reports";
+import { donorHistory, monthReport, overrideExpected, rangeReport } from "@/server/services/reports";
 
 import { makeUser, resetDb, testDb } from "./helpers/db";
 
@@ -66,5 +66,40 @@ describe("rangeReport", () => {
     const r = await rangeReport(testDb, "2026-12-01", "2026-12-31");
     expect([r.totals.in, r.totals.out, r.totals.net].map((d) => d.toFixed(2))).toEqual(["1000.00", "300.00", "700.00"]);
     expect(r.byCategory.map(([k, v]) => [k, v.toFixed(2)])).toEqual([["Medicine", "300.00"]]);
+  });
+});
+
+describe("donorHistory", () => {
+  const NOV = new Date(Date.UTC(2026, 10, 1));
+  beforeEach(async () => {
+    await testDb.monthlyContribution.create({ data: { userId: "a", period: NOV, expectedAmount: "1000.00" } });
+    await recordReceipt(testDb, admin.id, "a", NOV, {
+      amount: "1000.00", accountId, channel: "BANK", receivedAt: new Date("2026-11-30T23:59:00+06:00"), reference: null,
+    });
+    await pay("a", "1200.00", new Date("2026-12-01T00:00:00+06:00")); // 200 over → credit
+  });
+
+  it("returns all months and receipts, with totals and unapplied credit", async () => {
+    const h = (await donorHistory(testDb, "a"))!;
+    expect(h.user.name).toBe("A");
+    expect(h.months.map((m) => m.status)).toEqual(["PAID", "PAID"]);
+    expect(h.receipts).toHaveLength(2);
+    expect([h.totals.expected, h.totals.paid, h.totals.outstanding, h.totals.credit].map((d) => d.toFixed(2)))
+      .toEqual(["2000.00", "2000.00", "0.00", "200.00"]);
+    expect(h.totals.fullyPaid).toBe(2);
+  });
+
+  it("filters months and receipts by an inclusive period range (Dhaka month boundaries)", async () => {
+    const h = (await donorHistory(testDb, "a", { from: DEC, to: DEC }))!;
+    expect(h.months.map((m) => m.period)).toEqual([DEC]);
+    expect(h.receipts.map((r) => r.amount.toFixed(2))).toEqual(["1200.00"]);
+    expect(h.totals.paid.toFixed(2)).toBe("1000.00");
+    const nov = (await donorHistory(testDb, "a", { to: NOV }))!;
+    expect(nov.receipts.map((r) => r.amount.toFixed(2))).toEqual(["1000.00"]);
+  });
+
+  it("returns null for unknown users and admins", async () => {
+    expect(await donorHistory(testDb, "nope")).toBeNull();
+    expect(await donorHistory(testDb, admin.id)).toBeNull();
   });
 });
