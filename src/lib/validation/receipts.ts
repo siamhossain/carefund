@@ -1,0 +1,32 @@
+import { z } from "zod";
+
+import { amountSchema, reasonSchema } from "./users";
+
+const id = (what: string) => z.string().min(1, `Choose ${what}`);
+
+/** "2026-12" → first of month (UTC midnight, the period convention). */
+export const periodSchema = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Choose a month")
+  .transform((s) => new Date(Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, 1)));
+
+/** "2026-12-05" (a date in Asia/Dhaka) → that day's Dhaka midnight. Not in the future. */
+export const receivedOnSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Choose the date the money arrived")
+  .transform((s) => new Date(`${s}T00:00:00+06:00`))
+  .refine((d) => !Number.isNaN(d.getTime()) && d.getTime() <= Date.now(), "The date cannot be in the future");
+
+const receiptFields = {
+  amount: amountSchema,
+  accountId: id("a fund account"),
+  channel: z.enum(["BKASH", "BANK"], "Choose bKash or bank"),
+  receivedAt: receivedOnSchema,
+  reference: z.string().trim().max(100).optional().transform((v) => v || null),
+};
+
+export const verifySchema = z.object({ confirmationId: id("a confirmation"), ...receiptFields });
+export const recordReceiptSchema = z.object({ userId: id("a donor"), period: periodSchema, ...receiptFields });
+export const rejectConfirmationSchema = z.object({ confirmationId: id("a confirmation"), reason: reasonSchema });
+export const voidReceiptSchema = z.object({ receiptId: id("a receipt"), reason: reasonSchema });
+export const applyCreditSchema = z.object({ receiptId: id("a receipt"), period: periodSchema });

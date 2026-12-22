@@ -5,15 +5,8 @@ import { revalidatePath } from "next/cache";
 import { requireActiveDonor, requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { confirmDonation, generateMonth } from "@/server/services/contributions";
-import { ServiceError } from "@/server/services/errors";
 
-import type { ActionState } from "./users";
-
-function failure(err: unknown): ActionState {
-  if (err instanceof ServiceError) return { ok: false, message: err.message };
-  console.error(err);
-  return { ok: false, message: "Something went wrong. Please try again." };
-}
+import { type ActionState, failure } from "./shared";
 
 export async function confirmDonationAction(): Promise<ActionState> {
   const { user } = await requireActiveDonor();

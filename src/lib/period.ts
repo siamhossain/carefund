@@ -26,3 +26,8 @@ export function formatPeriod(period: Date): string {
 export function periodLabel(period: Date): string {
   return period.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 }
+
+/** Today's date in Asia/Dhaka as "YYYY-MM-DD" (for date inputs). */
+export function todayInDhaka(now: Date = new Date()): string {
+  return new Date(now.getTime() + DHAKA_OFFSET_MS).toISOString().slice(0, 10);
+}

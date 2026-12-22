@@ -36,7 +36,7 @@ export default async function AdminDashboard() {
         <CardHeader>
           <CardTitle>Waiting for you</CardTitle>
           <CardDescription>
-            {pendingConfirmations} donation confirmation(s) to verify (Phase 5) · {pendingUsers} registration(s) to review
+            {pendingConfirmations} donation confirmation(s) to verify · {pendingUsers} registration(s) to review
           </CardDescription>
         </CardHeader>
       </Card>

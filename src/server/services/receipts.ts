@@ -1,0 +1,150 @@
+import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { formatPeriod } from "@/lib/period";
+
+import { ServiceError } from "./errors";
+
+type Tx = Prisma.TransactionClient;
+type Db = Pick<PrismaClient, "$transaction">;
+
+export type ReceiptInput = {
+  amount: string; // normalized "1500.00"
+  accountId: string;
+  channel: "BKASH" | "BANK";
+  receivedAt: Date;
+  reference?: string | null;
+};
+
+/** What is still owed on a month, from non-voided allocations. Caller must hold the row lock. */
+async function outstanding(tx: Tx, contributionId: string) {
+  const c = await tx.monthlyContribution.findUniqueOrThrow({
+    where: { id: contributionId },
+    select: { expectedAmount: true, allocations: { where: { receipt: { voidedAt: null } }, select: { amount: true } } },
+  });
+  const paid = c.allocations.reduce((s, a) => s.plus(a.amount), new Prisma.Decimal(0));
+  return Prisma.Decimal.max(c.expectedAmount.minus(paid), 0);
+}
+
+/**
+ * Allocate up to `limit` of a receipt to a donor's month, capped at what is still owed.
+ * Locks the month row (FOR UPDATE) so concurrent payments cannot overpay it; the database
+ * separately guarantees allocations never exceed the receipt. Returns the amount allocated.
+ */
+async function allocate(tx: Tx, receiptId: string, contributionId: string, limit: Prisma.Decimal) {
+  await tx.$queryRaw`SELECT id FROM "MonthlyContribution" WHERE id = ${contributionId} FOR UPDATE`;
+  const amount = Prisma.Decimal.min(limit, await outstanding(tx, contributionId));
+  if (amount.lte(0)) return new Prisma.Decimal(0);
+  if (await tx.receiptAllocation.findUnique({ where: { receiptId_contributionId: { receiptId, contributionId } } })) {
+    throw new ServiceError("This receipt is already allocated to that month.");
+  }
+  await tx.receiptAllocation.create({ data: { receiptId, contributionId, amount } });
+  return amount;
+}
+
+async function contributionFor(tx: Tx, userId: string, period: Date) {
+  const c = await tx.monthlyContribution.findUnique({ where: { userId_period: { userId, period } }, select: { id: true } });
+  if (!c) throw new ServiceError(`This donor has no obligation for ${formatPeriod(period)}. Generate that month first.`);
+  return c.id;
+}
+
+async function assertAccount(tx: Tx, accountId: string) {
+  const a = await tx.fundAccount.findUnique({ where: { id: accountId }, select: { active: true } });
+  if (!a?.active) throw new ServiceError("Choose an active fund account.");
+}
+
+async function createReceipt(
+  tx: Tx, actorId: string, userId: string, period: Date, input: ReceiptInput, confirmationId: string | null, action: string,
+) {
+  await assertAccount(tx, input.accountId);
+  const contributionId = await contributionFor(tx, userId, period);
+  const receipt = await tx.receipt.create({
+    data: { ...input, userId, confirmationId, recordedById: actorId },
+  });
+  const allocated = await allocate(tx, receipt.id, contributionId, new Prisma.Decimal(input.amount));
+  const credit = new Prisma.Decimal(input.amount).minus(allocated);
+  await tx.auditLog.create({
+    data: {
+      actorId, action, entityType: "Receipt", entityId: receipt.id,
+      after: {
+        userId, period: formatPeriod(period), amount: input.amount, accountId: input.accountId,
+        allocated: allocated.toFixed(2), unallocatedCredit: credit.toFixed(2), confirmationId,
+      },
+    },
+  });
+  return { receipt, allocated, credit };
+}
+
+/** Money received without a confirmation (e.g. the rest of a partial payment). */
+export function recordReceipt(db: Db, actorId: string, userId: string, period: Date, input: ReceiptInput) {
+  return db.$transaction(async (tx) => {
+    const donor = await tx.user.findUnique({ where: { id: userId }, select: { role: true } });
+    if (donor?.role !== "DONOR") throw new ServiceError("Choose a donor.");
+    return createReceipt(tx, actorId, userId, period, input, null, "RECEIPT_RECORDED");
+  });
+}
+
+/** Verify a donor's confirmation: mark it VERIFIED, record the receipt and allocate it, atomically. */
+export function verifyConfirmation(db: Db, actorId: string, confirmationId: string, input: ReceiptInput) {
+  return db.$transaction(async (tx) => {
+    const c = await tx.donationConfirmation.findUnique({ where: { id: confirmationId } });
+    if (!c) throw new ServiceError("Confirmation not found.");
+    const { count } = await tx.donationConfirmation.updateMany({
+      where: { id: confirmationId, status: "PENDING" },
+      data: { status: "VERIFIED", reviewedAt: new Date(), reviewedById: actorId },
+    });
+    if (count === 0) throw new ServiceError("This confirmation was already reviewed.");
+    return createReceipt(tx, actorId, c.userId, c.period, input, c.id, "CONFIRMATION_VERIFIED");
+  });
+}
+
+/** Reject a confirmation (no matching payment found). The donor may confirm again. */
+export function rejectConfirmation(db: Db, actorId: string, confirmationId: string, reason: string) {
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.donationConfirmation.updateMany({
+      where: { id: confirmationId, status: "PENDING" },
+      data: { status: "REJECTED", rejectReason: reason, reviewedAt: new Date(), reviewedById: actorId },
+    });
+    if (count === 0) throw new ServiceError("This confirmation was already reviewed.");
+    await tx.auditLog.create({
+      data: { actorId, action: "CONFIRMATION_REJECTED", entityType: "DonationConfirmation", entityId: confirmationId, reason },
+    });
+  });
+}
+
+/**
+ * Void a receipt entered by mistake. Its allocations stop counting (months become unpaid again)
+ * and it leaves account balances. Re-record the correct receipt afterwards.
+ */
+export function voidReceipt(db: Db, actorId: string, receiptId: string, reason: string) {
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.receipt.updateMany({
+      where: { id: receiptId, voidedAt: null },
+      data: { voidedAt: new Date(), voidedById: actorId, voidReason: reason },
+    });
+    if (count === 0) throw new ServiceError("Receipt not found or already voided.");
+    await tx.auditLog.create({ data: { actorId, action: "RECEIPT_VOIDED", entityType: "Receipt", entityId: receiptId, reason } });
+  });
+}
+
+/** Apply a receipt's unallocated credit to another of the same donor's months. */
+export function applyCredit(db: Db, actorId: string, receiptId: string, period: Date) {
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Receipt" WHERE id = ${receiptId} FOR UPDATE`;
+    const r = await tx.receipt.findUnique({
+      where: { id: receiptId },
+      select: { userId: true, amount: true, voidedAt: true, allocations: { select: { amount: true } } },
+    });
+    if (!r || r.voidedAt) throw new ServiceError("Receipt not found or voided.");
+    const credit = r.allocations.reduce((s, a) => s.minus(a.amount), r.amount);
+    if (credit.lte(0)) throw new ServiceError("This receipt has no unallocated credit.");
+    const contributionId = await contributionFor(tx, r.userId, period);
+    const allocated = await allocate(tx, receiptId, contributionId, credit);
+    if (allocated.lte(0)) throw new ServiceError(`${formatPeriod(period)} is already fully paid.`);
+    await tx.auditLog.create({
+      data: {
+        actorId, action: "CREDIT_APPLIED", entityType: "Receipt", entityId: receiptId,
+        after: { period: formatPeriod(period), allocated: allocated.toFixed(2) },
+      },
+    });
+    return allocated;
+  });
+}

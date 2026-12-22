@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 
 import { Button } from "@/components/ui/button";
-import type { ActionState } from "@/server/actions/users";
+import type { ActionState } from "@/server/actions/shared";
 
 /** A one-tap button bound to a Server Action that takes no input. */
 export function ActionButton({
