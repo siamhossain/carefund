@@ -30,3 +30,14 @@ export const recordReceiptSchema = z.object({ userId: id("a donor"), period: per
 export const rejectConfirmationSchema = z.object({ confirmationId: id("a confirmation"), reason: reasonSchema });
 export const voidReceiptSchema = z.object({ receiptId: id("a receipt"), reason: reasonSchema });
 export const applyCreditSchema = z.object({ receiptId: id("a receipt"), period: periodSchema });
+
+/** "2026-12-01" date-only string (report ranges). */
+export const dayStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => !Number.isNaN(Date.parse(`${s}T00:00:00Z`)));
+
+/** Override amount: any normal amount, or 0 to waive the month. */
+const zeroSchema = z.string().trim().regex(/^0+(\.0{1,2})?$/).transform(() => "0.00");
+export const overrideSchema = z.object({
+  contributionId: z.string().min(1),
+  amount: z.union([zeroSchema, amountSchema], "Enter an amount in taka (0 waives the month)"),
+  reason: reasonSchema,
+});

@@ -9,8 +9,8 @@ export type PaymentStatus = "UNPAID" | "PARTIAL" | "PAID";
 
 /** Paid is capped at expected by allocation rules, so OVERPAID never happens (excess stays as receipt credit). */
 export function paymentStatus(expected: Prisma.Decimal, paid: Prisma.Decimal): PaymentStatus {
-  if (paid.lte(0)) return "UNPAID";
-  return paid.lt(expected) ? "PARTIAL" : "PAID";
+  if (paid.gte(expected)) return "PAID"; // includes months waived to 0
+  return paid.lte(0) ? "UNPAID" : "PARTIAL";
 }
 
 /**

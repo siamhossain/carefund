@@ -1,0 +1,81 @@
+import { ActionForm, TextInput } from "@/components/action-form";
+import { StatusBadge } from "@/components/status-badge";
+import { Button } from "@/components/ui/button";
+import { formatTaka } from "@/lib/money";
+import { currentPeriod, formatPeriod, periodLabel } from "@/lib/period";
+import { periodSchema } from "@/lib/validation/receipts";
+import { overrideExpectedAction } from "@/server/actions/reports";
+import { requireAdmin } from "@/server/auth/guards";
+import { db } from "@/server/db";
+import { monthReport } from "@/server/services/reports";
+
+// Auth-gated: needs the session before anything renders, so no static shell.
+export const instant = false;
+
+const t = (d: { toFixed(n: number): string }) => formatTaka(d.toFixed(2));
+
+export default async function MonthPage({ searchParams }: PageProps<"/admin/months">) {
+  await requireAdmin();
+  const q = await searchParams;
+  const parsed = periodSchema.safeParse(typeof q.period === "string" ? q.period : "");
+  const period = parsed.success ? parsed.data : currentPeriod();
+  const { rows, totals, counts } = await monthReport(db, period);
+  const value = formatPeriod(period);
+
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="text-xl font-semibold">{periodLabel(period)}</h1>
+        <div className="flex flex-wrap items-end gap-2">
+          <form className="flex items-end gap-2">
+            <TextInput name="period" type="month" defaultValue={value} aria-label="Month" />
+            <Button type="submit" size="sm" variant="outline">Show</Button>
+          </form>
+          <a href={`/api/export/month?period=${value}`} className="text-sm underline">Download CSV</a>
+        </div>
+      </div>
+
+      <div className="grid gap-2 text-sm sm:grid-cols-3">
+        <Stat label="Due" value={t(totals.expected)} />
+        <Stat label="Collected" value={t(totals.paid)} />
+        <Stat label="Outstanding" value={t(totals.outstanding)} />
+      </div>
+      <p className="text-sm text-muted-foreground">{counts.PAID} paid · {counts.PARTIAL} partial · {counts.UNPAID} unpaid</p>
+
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No obligations for this month.</p>
+      ) : (
+        <ul className="divide-y rounded-lg border">
+          {rows.map((r) => (
+            <li key={r.contributionId} className="flex flex-wrap items-start justify-between gap-3 p-3 text-sm">
+              <div>
+                <div className="font-medium">{r.donor}{r.donorStatus !== "ACTIVE" ? " (inactive)" : ""}</div>
+                <div className="tabular-nums text-muted-foreground">
+                  due {t(r.expected)} · paid {t(r.paid)} · owes {t(r.outstanding)}
+                  {r.confirmation ? ` · confirmation ${r.confirmation.toLowerCase()}` : ""}
+                </div>
+                {r.overrideReason && <div className="text-muted-foreground">Adjusted: {r.overrideReason}</div>}
+              </div>
+              <div className="flex flex-wrap items-start gap-3">
+                <StatusBadge status={r.status} />
+                <ActionForm action={overrideExpectedAction} submit="Change amount" hidden={{ contributionId: r.contributionId }}>
+                  <TextInput name="amount" defaultValue={r.expected.toFixed(2)} inputMode="decimal" aria-label="New amount" className="w-24" />
+                  <TextInput name="reason" placeholder="Reason" aria-label="Reason" className="w-40" />
+                </ActionForm>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border p-3">
+      <div className="text-muted-foreground">{label}</div>
+      <div className="text-lg font-semibold tabular-nums">{value}</div>
+    </div>
+  );
+}

@@ -13,10 +13,12 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         userName={user.name}
         links={[
           { href: "/admin", label: "Dashboard" },
+          { href: "/admin/months", label: "Month" },
           { href: "/admin/confirmations", label: "Confirmations" },
           { href: "/admin/receipts", label: "Receipts" },
           { href: "/admin/expenses", label: "Expenses" },
           { href: "/admin/accounts", label: "Accounts" },
+          { href: "/admin/reports", label: "Reports" },
           { href: "/admin/users", label: "Users" },
         ]}
       />
