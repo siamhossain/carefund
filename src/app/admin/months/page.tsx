@@ -31,7 +31,7 @@ export default async function MonthPage({ searchParams }: PageProps<"/admin/mont
         <h1 className="text-2xl font-bold sm:text-3xl">{periodLabel(period)}</h1>
         <div className="flex flex-wrap items-end gap-2">
           <form className="flex items-end gap-2">
-            <TextInput name="period" type="month" defaultValue={value} aria-label="Month" />
+            <TextInput key={value} name="period" type="month" defaultValue={value} aria-label="Month" />
             <Button type="submit" size="sm" variant="outline">Show</Button>
           </form>
           <CsvLink href={`/api/export/month?period=${value}`} />

@@ -70,7 +70,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/admin/r
             Receipts in {periodLabel(month)} <span className="text-sm font-normal text-muted-foreground">({total})</span>
           </h2>
           <form className="flex items-end gap-2">
-            <TextInput name="month" type="month" defaultValue={formatPeriod(month)} max={thisMonth} aria-label="Month" />
+            <TextInput key={formatPeriod(month)} name="month" type="month" defaultValue={formatPeriod(month)} max={thisMonth} aria-label="Month" />
             <Button type="submit" size="sm" variant="outline">Show</Button>
           </form>
         </div>

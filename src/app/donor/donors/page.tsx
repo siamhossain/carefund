@@ -33,19 +33,24 @@ export default async function DonorsPage({ searchParams }: PageProps<"/donor/don
   return (
     <>
       <ScreenHeader title="Donors" subtitle={`Who has paid in ${periodLabel(period)} · view only`} />
-      <div className="glass mb-4 flex items-center justify-between gap-1 p-1.5">
-          <Link href={href(addMonths(period, -1))} aria-label="Previous month" className="grid size-9 place-items-center rounded-lg ring-1 ring-ink/10 hover:bg-ink/5">
-            <ChevronLeft className="size-4" />
+      {/* Phone: month picker on top, Previous / Next below. Wider screens: one row. */}
+      <div className="glass mb-4 grid grid-cols-2 gap-1.5 p-1.5 sm:flex sm:items-center sm:justify-between">
+        <form action="/donor/donors" className="col-span-2 flex items-center justify-center gap-1.5 sm:order-2">
+          <TextInput key={formatPeriod(period)} name="period" type="month" defaultValue={formatPeriod(period)} max={formatPeriod(now)} aria-label="Month" />
+          <Button type="submit" size="sm" variant="outline">Go</Button>
+        </form>
+        <Link href={href(addMonths(period, -1))} aria-label={`Previous month (${periodLabel(addMonths(period, -1))})`}
+          className="flex h-9 items-center justify-center gap-1 rounded-lg px-3 text-sm font-medium ring-1 ring-ink/10 hover:bg-ink/5 sm:order-1">
+          <ChevronLeft className="size-4" /> Previous month
+        </Link>
+        {period < now ? (
+          <Link href={href(addMonths(period, 1))} aria-label={`Next month (${periodLabel(addMonths(period, 1))})`}
+            className="flex h-9 items-center justify-center gap-1 rounded-lg px-3 text-sm font-medium ring-1 ring-ink/10 hover:bg-ink/5 sm:order-3">
+            Next month <ChevronRight className="size-4" />
           </Link>
-          <form action="/donor/donors" className="flex min-w-0 items-center gap-1">
-            <TextInput name="period" type="month" defaultValue={formatPeriod(period)} max={formatPeriod(now)} aria-label="Month" />
-            <Button type="submit" size="sm" variant="outline">Go</Button>
-          </form>
-          {period < now ? (
-            <Link href={href(addMonths(period, 1))} aria-label="Next month" className="grid size-9 place-items-center rounded-lg ring-1 ring-ink/10 hover:bg-ink/5">
-              <ChevronRight className="size-4" />
-            </Link>
-          ) : <span className="size-9" />}
+        ) : (
+          <span className="flex h-9 items-center justify-center rounded-lg px-3 text-sm text-muted-foreground sm:order-3 sm:w-[7.6rem]">This month</span>
+        )}
       </div>
 
       <Panel>

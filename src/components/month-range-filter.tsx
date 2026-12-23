@@ -54,8 +54,8 @@ export function MonthRangeFilter({ base, range, start, className = "" }: {
     <Panel className={className}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <form action={base} className="flex flex-wrap items-end gap-2">
-          <Field label="From month"><TextInput name="from" type="month" defaultValue={formatPeriod(range.from ?? start ?? now)} /></Field>
-          <Field label="To month"><TextInput name="to" type="month" defaultValue={formatPeriod(range.to ?? now)} /></Field>
+          <Field label="From month"><TextInput key={`from-${current}`} name="from" type="month" defaultValue={formatPeriod(range.from ?? start ?? now)} /></Field>
+          <Field label="To month"><TextInput key={`to-${current}`} name="to" type="month" defaultValue={formatPeriod(range.to ?? now)} /></Field>
           <Button type="submit" size="sm">Apply</Button>
         </form>
         <div className="flex flex-wrap gap-2">
