@@ -29,7 +29,7 @@ export default async function FundPage({ searchParams }: PageProps<"/donor/fund"
     <>
       <ScreenHeader title="Fund history" subtitle={fund.since ? `Raised and spent since ${periodLabel(fund.since)} · view only` : "Nothing has been recorded yet."} />
 
-      <MonthRangeFilter base="/donor/fund" range={range} />
+      <MonthRangeFilter base="/donor/fund" range={range} start={fund.since} />
 
       {/* Selected range */}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

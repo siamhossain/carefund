@@ -8,7 +8,7 @@ import { PageHeader, Panel, ProgressBar, StatTile } from "@/components/ui-kit";
 import { Prisma } from "@/generated/prisma/client";
 import { formatDate } from "@/lib/date";
 import { formatTaka } from "@/lib/money";
-import { formatPeriod, periodLabel } from "@/lib/period";
+import { currentPeriod, formatPeriod, periodLabel } from "@/lib/period";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { donorHistory } from "@/server/services/reports";
@@ -59,14 +59,15 @@ export default async function DonorDetailPage({ params, searchParams }: PageProp
         {user.approvedAt && <> · donor since {day(user.approvedAt)}</>}
       </p>
 
-      <MonthRangeFilter base={`/admin/users/${user.id}`} range={range} className="mb-4" />
+      <MonthRangeFilter base={`/admin/users/${user.id}`} range={range} start={user.approvedAt && currentPeriod(user.approvedAt)} className="mb-4" />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile icon={Wallet} tone="sky" label="Total donation" value={t(totals.expected)} />
         <StatTile icon={HandCoins} tone="green" label="Paid" value={t(totals.paid)} />
         <StatTile icon={PiggyBank} tone="blue" label="Due" value={t(totals.outstanding)}
           hint={totals.credit.gt(0) ? `${t(totals.credit)} unapplied credit` : undefined} />
-        <StatTile icon={CalendarCheck2} tone="teal" label="Months fully paid" value={`${totals.fullyPaid} of ${months.length}`} />
+        <StatTile icon={CalendarCheck2} tone="teal" label="Months paid in full" value={String(totals.fullyPaid)}
+          hint={`out of ${months.length} month${months.length === 1 ? "" : "s"} shown`} />
       </div>
 
       <Panel title="Months" className="mt-4">

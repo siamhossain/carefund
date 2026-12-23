@@ -26,8 +26,14 @@ export function rangeLabel({ from, to }: MonthRange) {
   return `${from ? periodLabel(from) : "Start"} – ${to ? periodLabel(to) : "now"}`;
 }
 
-/** From/to month pickers plus one-tap presets. Plain GET form: works without JavaScript. */
-export function MonthRangeFilter({ base, range, className = "" }: { base: string; range: MonthRange; className?: string }) {
+/**
+ * From/to month pickers plus one-tap presets. Plain GET form: works without JavaScript.
+ * With no range chosen the pickers show `start` (the first month there is data for) to this month,
+ * never an empty "----" field.
+ */
+export function MonthRangeFilter({ base, range, start, className = "" }: {
+  base: string; range: MonthRange; start?: Date | null; className?: string;
+}) {
   const now = currentPeriod();
   const link = (f?: Date, t?: Date) => {
     const p = new URLSearchParams();
@@ -48,8 +54,8 @@ export function MonthRangeFilter({ base, range, className = "" }: { base: string
     <Panel className={className}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <form action={base} className="flex flex-wrap items-end gap-2">
-          <Field label="From month"><TextInput name="from" type="month" defaultValue={range.from ? formatPeriod(range.from) : ""} /></Field>
-          <Field label="To month"><TextInput name="to" type="month" defaultValue={range.to ? formatPeriod(range.to) : ""} /></Field>
+          <Field label="From month"><TextInput name="from" type="month" defaultValue={formatPeriod(range.from ?? start ?? now)} /></Field>
+          <Field label="To month"><TextInput name="to" type="month" defaultValue={formatPeriod(range.to ?? now)} /></Field>
           <Button type="submit" size="sm">Apply</Button>
         </form>
         <div className="flex flex-wrap gap-2">

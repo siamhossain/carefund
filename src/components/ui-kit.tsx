@@ -37,16 +37,17 @@ export function IconBadge({ icon: Icon, tone = "teal" }: { icon: LucideIcon; ton
   );
 }
 
-export function StatTile({ icon, tone, label, value, hint }: {
-  icon: LucideIcon; tone?: Tone; label: string; value: string; hint?: string;
+/** `detail`: smaller number, larger and bolder text, for tiles whose explanation matters as much as the figure. */
+export function StatTile({ icon, tone, label, value, hint, detail = false, valueClass = "" }: {
+  icon: LucideIcon; tone?: Tone; label: string; value: string; hint?: string; detail?: boolean; valueClass?: string;
 }) {
   return (
     <div className="glass flex flex-col items-start gap-2 p-3 sm:flex-row sm:gap-4 sm:p-4">
       <IconBadge icon={icon} tone={tone} />
       <div className="min-w-0">
-        <div className="text-xs text-muted-foreground">{label}</div>
-        <div className="font-display mt-0.5 truncate text-lg font-semibold sm:text-xl tabular-nums">{value}</div>
-        {hint && <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>}
+        <div className={detail ? "text-sm font-semibold" : "text-xs text-muted-foreground"}>{label}</div>
+        <div className={`font-display mt-0.5 truncate font-semibold tabular-nums ${detail ? "text-base sm:text-lg" : "text-lg sm:text-xl"} ${valueClass}`}>{value}</div>
+        {hint && <div className={`mt-0.5 whitespace-pre-line ${detail ? "text-[13px] leading-snug font-medium text-foreground/70" : "text-xs text-muted-foreground"}`}>{hint}</div>}
       </div>
     </div>
   );

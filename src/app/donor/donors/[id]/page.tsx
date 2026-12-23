@@ -1,15 +1,17 @@
-import { CalendarCheck2, HandCoins, PiggyBank, Wallet } from "lucide-react";
+import { CalendarDays, CalendarRange, HandCoins, PiggyBank } from "lucide-react";
 import { notFound } from "next/navigation";
 
 import { MonthRangeFilter, parseMonthRange } from "@/components/month-range-filter";
 import { StatusBadge } from "@/components/status-badge";
 import { ScreenHeader } from "@/components/screen-header";
 import { Panel, ProgressBar, StatTile } from "@/components/ui-kit";
+import { Prisma } from "@/generated/prisma/client";
 import { formatDate } from "@/lib/date";
 import { formatTaka } from "@/lib/money";
-import { periodLabel } from "@/lib/period";
+import { currentPeriod, periodLabel } from "@/lib/period";
 import { requireActiveDonor } from "@/server/auth/guards";
 import { db } from "@/server/db";
+import { donorMonths } from "@/server/services/contributions";
 import { donorHistory } from "@/server/services/reports";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
@@ -26,12 +28,32 @@ export default async function DonorHistoryPage({ params, searchParams }: PagePro
   const [{ id }, q] = await Promise.all([params, searchParams]);
   const range = parseMonthRange(q);
 
-  const data = await donorHistory(db, id, range);
+  const [data, allMonths] = await Promise.all([donorHistory(db, id, range), donorMonths(db, id)]);
   // Only members of the group: never pending or rejected registrations.
   if (!data || !["ACTIVE", "INACTIVE"].includes(data.user.status)) notFound();
   const { user, months, receipts, totals } = data;
   const me = user.id === viewer.id;
   const payments = receipts.filter((r) => !r.voidedAt);
+
+  // This month and this year ignore the chosen range.
+  const now = currentPeriod();
+  const dueOf = (m: { expected: Prisma.Decimal; paid: Prisma.Decimal }) => Prisma.Decimal.max(m.expected.minus(m.paid), 0);
+  const sum = (xs: typeof allMonths, f: (m: (typeof allMonths)[number]) => Prisma.Decimal) => xs.reduce((a, m) => a.plus(f(m)), new Prisma.Decimal(0));
+  const thisMonth = allMonths.find((m) => m.period.getTime() === now.getTime());
+  const year = allMonths.filter((m) => m.period.getUTCFullYear() === now.getUTCFullYear());
+  const thisMonthDue = thisMonth ? dueOf(thisMonth) : new Prisma.Decimal(0);
+
+  // Say which months each figure covers. `months` is newest first.
+  const short = (p: Date) => p.toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }); // "Nov 2026"
+  const first = months.at(-1)?.period;
+  const last = months[0]?.period;
+  const span = !first || !last ? "no months" : first.getTime() === last.getTime() ? periodLabel(last)
+    : first.getUTCFullYear() === last.getUTCFullYear()
+      ? `${first.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })} – ${short(last)}` // "Oct – Dec 2026"
+      : `${short(first)} – ${short(last)}`;
+  const dueMonths = months.filter((m) => m.outstanding.gt(0));
+  const dueList = dueMonths.slice(0, 3).map((m) => `${short(m.period)}: ${t(m.outstanding)}`).join("\n")
+    + (dueMonths.length > 3 ? `\n+${dueMonths.length - 3} more months` : "");
 
   return (
     <>
@@ -45,13 +67,21 @@ export default async function DonorHistoryPage({ params, searchParams }: PagePro
         ].filter(Boolean).join(" · ")}
       />
 
-      <MonthRangeFilter base={`/donor/donors/${user.id}`} range={range} />
+      <MonthRangeFilter base={`/donor/donors/${user.id}`} range={range} start={user.approvedAt && currentPeriod(user.approvedAt)} />
 
       <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatTile icon={Wallet} tone="sky" label="Total donation" value={t(totals.expected)} />
-        <StatTile icon={HandCoins} tone="green" label="Paid" value={t(totals.paid)} />
-        <StatTile icon={PiggyBank} tone="blue" label="Due" value={t(totals.outstanding)} />
-        <StatTile icon={CalendarCheck2} tone="teal" label="Months fully paid" value={`${totals.fullyPaid} of ${months.length}`} />
+        <StatTile detail icon={CalendarDays} tone="teal" valueClass="text-teal-300" label={`${periodLabel(now)} donation`}
+          value={thisMonth ? t(thisMonth.expected) : "—"}
+          hint={!thisMonth ? "No donation this month"
+            : thisMonthDue.lte(0) ? "Paid in full ✓"
+            : thisMonth.paid.gt(0) ? `Paid ${t(thisMonth.paid)}\nDue ${t(thisMonthDue)}`
+            : `Not paid yet\nDue ${t(thisMonthDue)}`} />
+        <StatTile detail icon={HandCoins} tone="green" valueClass="text-green-300" label="Paid" value={t(totals.paid)}
+          hint={`${span}\nof ${t(totals.expected)} donation`} />
+        <StatTile detail icon={PiggyBank} tone="blue" valueClass={totals.outstanding.gt(0) ? "text-amber-300" : "text-green-300"} label="Due" value={t(totals.outstanding)}
+          hint={dueMonths.length ? dueList : `Nothing due for ${span}`} />
+        <StatTile detail icon={CalendarRange} tone="sky" valueClass="text-sky-300" label={`Year ${now.getUTCFullYear()} total`} value={t(sum(year, (m) => m.paid))}
+          hint={`paid of ${t(sum(year, (m) => m.expected))} donation`} />
       </div>
 
       <Panel title="Months" className="mt-4">
@@ -63,12 +93,18 @@ export default async function DonorHistoryPage({ params, searchParams }: PagePro
               <li key={m.period.toISOString()} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-ink/[0.03] p-3">
                 <div className="min-w-32 flex-1">
                   <div className="text-sm font-medium">{periodLabel(m.period)}</div>
-                  <div className="text-xs text-muted-foreground tabular-nums">
-                    paid {t(m.paid)} of {t(m.expected)}{m.outstanding.gt(0) ? ` · due ${t(m.outstanding)}` : ""}
-                  </div>
+                  <div className="text-xs text-muted-foreground tabular-nums">paid {t(m.paid)} of {t(m.expected)}</div>
+
                 </div>
                 <div className="w-28"><ProgressBar value={m.expected.gt(0) ? Number(m.paid.div(m.expected).toFixed(4)) : 1} /></div>
-                <StatusBadge status={m.status} />
+                <div className="flex items-center gap-2">
+                  {m.outstanding.gt(0) && (
+                    <span className="rounded-full bg-amber-400/12 px-2.5 py-0.5 text-xs font-semibold text-amber-300 tabular-nums ring-1 ring-amber-400/30">
+                      Due {t(m.outstanding)}
+                    </span>
+                  )}
+                  <StatusBadge status={m.status} />
+                </div>
               </li>
             ))}
           </ul>
