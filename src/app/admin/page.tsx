@@ -122,7 +122,7 @@ export default async function AdminDashboard() {
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { href: "/admin/months", label: "Month view", icon: CalendarRange },
-          { href: "/admin/receipts", label: "Record money in", icon: HandCoins },
+          { href: "/admin/receipts", label: "Add a payment", icon: HandCoins },
           { href: "/admin/expenses", label: "Record an expense", icon: Wallet },
           { href: "/admin/reports", label: "Reports & CSV", icon: ChartColumn },
         ].map(({ href, label, icon: Icon }) => (

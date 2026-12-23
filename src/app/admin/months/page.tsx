@@ -39,9 +39,9 @@ export default async function MonthPage({ searchParams }: PageProps<"/admin/mont
       </div>
 
       <div className="grid gap-2 text-sm sm:grid-cols-3">
-        <Stat label="Due" value={t(totals.expected)} />
+        <Stat label="Total donation" value={t(totals.expected)} />
         <Stat label="Collected" value={t(totals.paid)} />
-        <Stat label="Outstanding" value={t(totals.outstanding)} />
+        <Stat label="Due" value={t(totals.outstanding)} />
       </div>
       <p className="text-sm text-muted-foreground">{counts.PAID} paid · {counts.PARTIAL} partial · {counts.UNPAID} unpaid</p>
 
@@ -54,7 +54,7 @@ export default async function MonthPage({ searchParams }: PageProps<"/admin/mont
               <div>
                 <Link href={`/admin/users/${r.userId}`} className="font-medium hover:text-teal-300 hover:underline">{r.donor}{r.donorStatus !== "ACTIVE" ? " (inactive)" : ""}</Link>
                 <div className="tabular-nums text-muted-foreground">
-                  due {t(r.expected)} · paid {t(r.paid)} · owes {t(r.outstanding)}
+                  donation {t(r.expected)} · paid {t(r.paid)} · due {t(r.outstanding)}
                   {r.confirmation ? ` · confirmation ${r.confirmation.toLowerCase()}` : ""}
                 </div>
                 {r.overrideReason && <div className="text-muted-foreground">Adjusted: {r.overrideReason}</div>}

@@ -1,7 +1,7 @@
 import { ActionForm, Field, ReceiptFields, TextInput } from "@/components/action-form";
 import { formatTaka } from "@/lib/money";
 import { periodLabel, todayInDhaka } from "@/lib/period";
-import { rejectConfirmationAction, verifyConfirmationAction } from "@/server/actions/receipts";
+import { rejectConfirmationAction, undoVerificationAction, verifyConfirmationAction } from "@/server/actions/receipts";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { donorMonths } from "@/server/services/contributions";
@@ -12,13 +12,22 @@ export const instant = false;
 
 export default async function ConfirmationsPage() {
   await requireAdmin();
-  const [pending, accounts] = await Promise.all([
+  const [pending, accounts, verified] = await Promise.all([
     db.donationConfirmation.findMany({
       where: { status: "PENDING" },
       orderBy: { submittedAt: "asc" },
       select: { id: true, period: true, submittedAt: true, user: { select: { id: true, name: true, phone: true } } },
     }),
     db.fundAccount.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.donationConfirmation.findMany({
+      where: { status: "VERIFIED" },
+      orderBy: { reviewedAt: "desc" },
+      take: 10,
+      select: {
+        id: true, period: true, reviewedAt: true, user: { select: { name: true } },
+        receipts: { where: { voidedAt: null }, select: { amount: true, account: { select: { name: true } } } },
+      },
+    }),
   ]);
   const today = todayInDhaka();
 
@@ -35,19 +44,19 @@ export default async function ConfirmationsPage() {
         <ul className="glass divide-y divide-ink/10 overflow-hidden">
           {await Promise.all(pending.map(async (c) => {
             const month = (await donorMonths(db, c.user.id)).find((m) => m.period.getTime() === c.period.getTime());
-            const owed = month ? month.expected.minus(month.paid) : null;
+            const due = month ? month.expected.minus(month.paid) : null;
             return (
               <li key={c.id} className="grid gap-3 p-3">
                 <div>
                   <span className="font-medium">{c.user.name}</span>{" "}
                   <span className="text-sm text-muted-foreground">
-                    {c.user.phone} · {periodLabel(c.period)} · owes {owed ? formatTaka(owed.toFixed(2)) : "—"} · confirmed{" "}
+                    {c.user.phone} · {periodLabel(c.period)} · due {due ? formatTaka(due.toFixed(2)) : "—"} · confirmed{" "}
                     {formatDate(c.submittedAt)}
                   </span>
                 </div>
                 {accounts.length > 0 && (
                   <ActionForm action={verifyConfirmationAction} submit="Verify" hidden={{ confirmationId: c.id }}>
-                    <ReceiptFields accounts={accounts} amount={owed && owed.gt(0) ? owed.toFixed(2) : ""} today={today} />
+                    <ReceiptFields accounts={accounts} amount={due && due.gt(0) ? due.toFixed(2) : ""} today={today} />
                   </ActionForm>
                 )}
                 <ActionForm action={rejectConfirmationAction} submit="Reject" destructive hidden={{ confirmationId: c.id }}>
@@ -60,6 +69,36 @@ export default async function ConfirmationsPage() {
           }))}
         </ul>
       )}
+
+      <section className="mt-4 grid gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">Recently verified</h2>
+          <p className="text-sm text-muted-foreground">
+            Verified by mistake (e.g. the money never arrived)? Undo it: the payment is removed, the month becomes unpaid
+            again, and the donor sees your reason and can confirm again.
+          </p>
+        </div>
+        {verified.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nothing verified yet.</p>
+        ) : (
+          <ul className="glass divide-y divide-ink/10 overflow-hidden">
+            {verified.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
+                <div>
+                  <span className="font-medium">{c.user.name}</span>{" "}
+                  <span className="text-muted-foreground">
+                    {periodLabel(c.period)} · {c.receipts.map((r) => `${formatTaka(r.amount)} into ${r.account.name}`).join(", ") || "no payment"}
+                    {c.reviewedAt ? ` · verified ${formatDate(c.reviewedAt)}` : ""}
+                  </span>
+                </div>
+                <ActionForm action={undoVerificationAction} submit="Undo verification" destructive hidden={{ confirmationId: c.id }}>
+                  <TextInput name="reason" placeholder="Reason, shown to the donor" aria-label="Reason, shown to the donor" className="w-56" />
+                </ActionForm>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

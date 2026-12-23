@@ -125,7 +125,8 @@ export function pageFrom(q: Record<string, string | string[] | undefined>, total
 /** Previous / Next links with "Page X of Y"; hidden when everything fits on one page. */
 export function Pagination({ base, page, pages }: { base: string; page: number; pages: number }) {
   if (pages <= 1) return null;
-  const href = (p: number) => (p === 1 ? base : `${base}?page=${p}`);
+  // `base` may already carry a query (e.g. "?month=2026-12"); keep it and add the page.
+  const href = (p: number) => (p === 1 ? base : `${base}${base.includes("?") ? "&" : "?"}page=${p}`);
   const btn = cn(buttonVariants({ variant: "outline", size: "sm" }));
   const off = `${btn} pointer-events-none opacity-40`;
   return (

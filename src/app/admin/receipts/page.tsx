@@ -1,7 +1,10 @@
 import { ActionForm, Field, ReceiptFields, Select, TextInput } from "@/components/action-form";
 import { Prisma } from "@/generated/prisma/client";
 import { formatTaka } from "@/lib/money";
-import { currentPeriod, formatPeriod, periodLabel, todayInDhaka } from "@/lib/period";
+import { addMonths, currentPeriod, formatPeriod, periodLabel, todayInDhaka } from "@/lib/period";
+import { periodSchema } from "@/lib/validation/receipts";
+import { Button } from "@/components/ui/button";
+import { Pagination, pageFrom } from "@/components/ui-kit";
 import { applyCreditAction, recordReceiptAction, voidReceiptAction } from "@/server/actions/receipts";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
@@ -10,17 +13,32 @@ import { formatDate } from "@/lib/date";
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
 
-export default async function ReceiptsPage() {
+const PER_PAGE = 15;
+
+export default async function ReceiptsPage({ searchParams }: PageProps<"/admin/receipts">) {
   await requireAdmin();
+  const q = await searchParams;
+  // Recent receipts: one month at a time (by the day the money was received, Asia/Dhaka).
+  const parsed = periodSchema.safeParse(typeof q.month === "string" ? q.month : "");
+  const month = parsed.success && parsed.data <= currentPeriod() ? parsed.data : currentPeriod();
+  const inMonth = {
+    receivedAt: {
+      gte: new Date(`${formatPeriod(month)}-01T00:00:00+06:00`),
+      lt: new Date(`${formatPeriod(addMonths(month, 1))}-01T00:00:00+06:00`),
+    },
+  };
+  const total = await db.receipt.count({ where: inMonth });
+  const { page, pages, skip } = pageFrom(q, total, PER_PAGE);
   const [donors, accounts, receipts] = await Promise.all([
     db.user.findMany({ where: { role: "DONOR", status: { in: ["ACTIVE", "INACTIVE"] } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.fundAccount.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.receipt.findMany({
-      orderBy: [{ receivedAt: "desc" }, { createdAt: "desc" }],
-      take: 50,
+      where: inMonth,
+      orderBy: [{ receivedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+      skip, take: PER_PAGE,
       select: {
         id: true, amount: true, receivedAt: true, channel: true, reference: true, voidedAt: true, voidReason: true,
-        user: { select: { name: true } }, account: { select: { name: true } },
+        confirmationId: true, user: { select: { name: true } }, account: { select: { name: true } },
         allocations: { select: { amount: true, contribution: { select: { period: true } } } },
       },
     }),
@@ -31,14 +49,14 @@ export default async function ReceiptsPage() {
   return (
     <div className="grid gap-8">
       <section className="grid gap-3">
-        <h1 className="text-2xl font-bold sm:text-3xl">Record money received</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">Add a payment</h1>
         <p className="text-sm text-muted-foreground">
-          For payments without a confirmation, e.g. the rest of a partial payment. Pays the chosen month up to what is owed; any excess is kept as credit.
+          Use this when a donor paid but did not confirm in the app (for example, cash or the rest of a part payment). The money goes to the month you choose; anything extra is kept as credit for another month.
         </p>
         {accounts.length === 0 ? (
           <p className="text-sm text-destructive">Add a fund account first (Accounts page).</p>
         ) : (
-          <ActionForm action={recordReceiptAction} submit="Record">
+          <ActionForm action={recordReceiptAction} submit="Add payment">
             <Field label="Donor"><Select name="userId" options={[{ value: "", label: "Choose…" }, ...donors.map((d) => ({ value: d.id, label: d.name }))]} /></Field>
             <Field label="For month"><TextInput name="period" type="month" defaultValue={thisMonth} max={thisMonth} required /></Field>
             <ReceiptFields accounts={accounts} today={today} />
@@ -47,9 +65,17 @@ export default async function ReceiptsPage() {
       </section>
 
       <section className="grid gap-3">
-        <h2 className="text-lg font-semibold">Recent receipts</h2>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 className="text-lg font-semibold">
+            Receipts in {periodLabel(month)} <span className="text-sm font-normal text-muted-foreground">({total})</span>
+          </h2>
+          <form className="flex items-end gap-2">
+            <TextInput name="month" type="month" defaultValue={formatPeriod(month)} max={thisMonth} aria-label="Month" />
+            <Button type="submit" size="sm" variant="outline">Show</Button>
+          </form>
+        </div>
         <ul className="glass divide-y divide-ink/10 overflow-hidden">
-          {receipts.length === 0 && <li className="p-3 text-sm text-muted-foreground">None yet.</li>}
+          {receipts.length === 0 && <li className="p-3 text-sm text-muted-foreground">No payments received in {periodLabel(month)}.</li>}
           {receipts.map((r) => {
             const allocated = r.allocations.reduce((s, a) => s.plus(a.amount), new Prisma.Decimal(0));
             const credit = r.amount.minus(allocated);
@@ -78,9 +104,16 @@ export default async function ReceiptsPage() {
                           <Field label="To month"><TextInput name="period" type="month" max={thisMonth} required /></Field>
                         </ActionForm>
                       )}
-                      <ActionForm action={voidReceiptAction} submit="Void" destructive hidden={{ receiptId: r.id }}>
-                        <Field label="Void reason"><TextInput name="reason" placeholder="e.g. wrong amount" className="w-44" /></Field>
-                      </ActionForm>
+                      {r.confirmationId ? (
+                        // From a donor's confirmation: voiding it undoes that verification too.
+                        <ActionForm action={voidReceiptAction} submit="Undo verification" destructive hidden={{ receiptId: r.id }}>
+                          <Field label="Reason (shown to the donor)"><TextInput name="reason" placeholder="e.g. payment not received" className="w-52" /></Field>
+                        </ActionForm>
+                      ) : (
+                        <ActionForm action={voidReceiptAction} submit="Void" destructive hidden={{ receiptId: r.id }}>
+                          <Field label="Void reason"><TextInput name="reason" placeholder="e.g. wrong amount" className="w-44" /></Field>
+                        </ActionForm>
+                      )}
                     </div>
                   )}
                 </div>
@@ -88,6 +121,7 @@ export default async function ReceiptsPage() {
             );
           })}
         </ul>
+        <Pagination base={`/admin/receipts?month=${formatPeriod(month)}`} page={page} pages={pages} />
       </section>
     </div>
   );

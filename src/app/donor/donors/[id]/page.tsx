@@ -50,7 +50,7 @@ export default async function DonorHistoryPage({ params, searchParams }: PagePro
       <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile icon={Wallet} tone="sky" label="Total donation" value={t(totals.expected)} />
         <StatTile icon={HandCoins} tone="green" label="Paid" value={t(totals.paid)} />
-        <StatTile icon={PiggyBank} tone="blue" label="Still owed" value={t(totals.outstanding)} />
+        <StatTile icon={PiggyBank} tone="blue" label="Due" value={t(totals.outstanding)} />
         <StatTile icon={CalendarCheck2} tone="teal" label="Months fully paid" value={`${totals.fullyPaid} of ${months.length}`} />
       </div>
 
@@ -64,7 +64,7 @@ export default async function DonorHistoryPage({ params, searchParams }: PagePro
                 <div className="min-w-32 flex-1">
                   <div className="text-sm font-medium">{periodLabel(m.period)}</div>
                   <div className="text-xs text-muted-foreground tabular-nums">
-                    paid {t(m.paid)} of {t(m.expected)}{m.outstanding.gt(0) ? ` · owes ${t(m.outstanding)}` : ""}
+                    paid {t(m.paid)} of {t(m.expected)}{m.outstanding.gt(0) ? ` · due ${t(m.outstanding)}` : ""}
                   </div>
                 </div>
                 <div className="w-28"><ProgressBar value={m.expected.gt(0) ? Number(m.paid.div(m.expected).toFixed(4)) : 1} /></div>

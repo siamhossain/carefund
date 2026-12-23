@@ -64,7 +64,7 @@ export default async function DonorDetailPage({ params, searchParams }: PageProp
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile icon={Wallet} tone="sky" label="Total donation" value={t(totals.expected)} />
         <StatTile icon={HandCoins} tone="green" label="Paid" value={t(totals.paid)} />
-        <StatTile icon={PiggyBank} tone="blue" label="Outstanding" value={t(totals.outstanding)}
+        <StatTile icon={PiggyBank} tone="blue" label="Due" value={t(totals.outstanding)}
           hint={totals.credit.gt(0) ? `${t(totals.credit)} unapplied credit` : undefined} />
         <StatTile icon={CalendarCheck2} tone="teal" label="Months fully paid" value={`${totals.fullyPaid} of ${months.length}`} />
       </div>
@@ -78,9 +78,9 @@ export default async function DonorDetailPage({ params, searchParams }: PageProp
               <thead>
                 <tr className="text-left text-xs text-muted-foreground uppercase">
                   <th className="px-5 py-2 font-medium">Month</th>
-                  <th className="px-3 py-2 text-right font-medium">Due</th>
+                  <th className="px-3 py-2 text-right font-medium">Donation</th>
                   <th className="px-3 py-2 text-right font-medium">Paid</th>
-                  <th className="px-3 py-2 text-right font-medium">Owes</th>
+                  <th className="px-3 py-2 text-right font-medium">Due</th>
                   <th className="w-28 px-3 py-2 font-medium">Progress</th>
                   <th className="px-3 py-2 font-medium">Status</th>
                   <th className="px-5 py-2 font-medium">Confirmation</th>

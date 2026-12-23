@@ -80,7 +80,7 @@ export default async function DonorsPage({ searchParams }: PageProps<"/donor/don
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-medium">{r.donor}{me && <span className="ml-2 text-xs text-teal-300">You</span>}</div>
                       <div className="text-xs text-muted-foreground tabular-nums">
-                        paid {t(r.paid)} of {t(r.expected)}{r.outstanding.gt(0) ? ` · owes ${t(r.outstanding)}` : ""}
+                        paid {t(r.paid)} of {t(r.expected)}{r.outstanding.gt(0) ? ` · due ${t(r.outstanding)}` : ""}
                       </div>
                     </div>
                     <div className="hidden w-24 sm:block"><ProgressBar value={r.expected.gt(0) ? Number(r.paid.div(r.expected).toFixed(4)) : 1} /></div>

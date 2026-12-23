@@ -30,7 +30,7 @@ export function FundSummaryCards({ summary: s, reportHref, accountsHref }: {
       >
         <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <Figure icon={ArrowDownLeft} tone="text-green-300 bg-green-400/12 ring-green-300/30" label="Collected"
-            value={t(s.month.collected)} hint={`of ${t(s.month.due)} due`} />
+            value={t(s.month.collected)} hint={`of ${t(s.month.due)} total`} />
           <Figure icon={Hourglass} tone="text-amber-300 bg-amber-400/12 ring-amber-300/30" label="Still to collect"
             value={t(s.month.toCollect)} hint={`${owing} donor${owing === 1 ? "" : "s"} yet to pay in full`} />
           <Figure icon={ArrowUpRight} tone="text-rose-300 bg-rose-400/12 ring-rose-300/30" label="Expenses"

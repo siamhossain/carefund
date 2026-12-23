@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { donorMonths } from "@/server/services/contributions";
 import {
-  applyCredit, rejectConfirmation, recordReceipt, type ReceiptInput, verifyConfirmation, voidReceipt,
+  applyCredit, rejectConfirmation, recordReceipt, type ReceiptInput, undoVerification, verifyConfirmation, voidReceipt,
 } from "@/server/services/receipts";
 
 import { makeUser, resetDb, testDb } from "./helpers/db";
@@ -122,6 +122,36 @@ describe("voidReceipt", () => {
 
     await recordReceipt(testDb, admin.id, DONOR, DEC, input("1000.00"));
     expect((await month(DEC)).status).toBe("PAID");
-    expect(await testDb.auditLog.count({ where: { action: "RECEIPT_VOIDED", reason: { contains: "Typo" } } })).toBe(1);
+    expect(await testDb.auditLog.count({ where: { action: "VERIFICATION_UNDONE", reason: { contains: "Typo" } } })).toBe(1);
+  });
+
+  it("of a receipt not from a confirmation just voids it", async () => {
+    const { receipt } = await recordReceipt(testDb, admin.id, DONOR, DEC, input("1000.00"));
+    await voidReceipt(testDb, admin.id, receipt.id, "Wrong donor");
+    expect((await month(DEC)).status).toBe("UNPAID");
+    expect(await testDb.auditLog.count({ where: { action: "RECEIPT_VOIDED" } })).toBe(1);
+  });
+});
+
+describe("undoVerification", () => {
+  it("voids the receipt, marks the confirmation not accepted with the reason, and lets the donor confirm again", async () => {
+    const c = await confirm();
+    const { receipt } = await verifyConfirmation(testDb, admin.id, c.id, input("1000.00"));
+    expect((await month(DEC)).status).toBe("PAID");
+
+    await undoVerification(testDb, admin.id, c.id, "Payment not received");
+    const dec = await month(DEC);
+    expect(dec.status).toBe("UNPAID");
+    expect(dec.confirmation).toEqual({ status: "REJECTED", rejectReason: "Payment not received" });
+    expect(await testDb.receipt.findUnique({ where: { id: receipt.id } })).toMatchObject({ voidReason: "Verification undone: Payment not received" });
+    expect(await testDb.auditLog.count({ where: { action: "VERIFICATION_UNDONE" } })).toBe(1);
+
+    await expect(confirm()).resolves.toBeTruthy(); // the donor can confirm again
+    await expect(undoVerification(testDb, admin.id, c.id, "again")).rejects.toThrow(/not verified/);
+  });
+
+  it("refuses a confirmation that is still pending", async () => {
+    const c = await confirm();
+    await expect(undoVerification(testDb, admin.id, c.id, "oops")).rejects.toThrow(/not verified/);
   });
 });

@@ -5,7 +5,7 @@ import {
 } from "@/lib/validation/receipts";
 import { db } from "@/server/db";
 import {
-  applyCredit, recordReceipt, rejectConfirmation, verifyConfirmation, voidReceipt,
+  applyCredit, recordReceipt, rejectConfirmation, undoVerification, verifyConfirmation, voidReceipt,
 } from "@/server/services/receipts";
 
 import { type ActionState, adminAction } from "./shared";
@@ -48,5 +48,12 @@ export async function applyCreditAction(_: ActionState, formData: FormData) {
   return adminAction(
     applyCreditSchema, formData, (actor, i) => applyCredit(db, actor, i.receiptId, i.period),
     (a) => `Applied ৳${(a as { toFixed(n: number): string }).toFixed(2)}.`, paths,
+  );
+}
+
+export async function undoVerificationAction(_: ActionState, formData: FormData) {
+  return adminAction(
+    rejectConfirmationSchema, formData, (actor, i) => undoVerification(db, actor, i.confirmationId, i.reason),
+    "Verification undone. The month is unpaid again and the donor can confirm again.", paths,
   );
 }

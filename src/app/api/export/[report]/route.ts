@@ -25,7 +25,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/expor
     if (!period.success) return new Response("Bad period", { status: 400 });
     const m = await monthReport(db, period.data);
     name = `carefund-month-${formatPeriod(period.data)}`;
-    header = ["Donor", "Email", "Phone", "Expected", "Paid", "Outstanding", "Status", "Confirmation", "Override reason"];
+    header = ["Donor", "Email", "Phone", "Donation", "Paid", "Due", "Status", "Confirmation", "Override reason"];
     rows = m.rows.map((r) => [
       r.donor, r.email, r.phone, r.expected.toFixed(2), r.paid.toFixed(2), r.outstanding.toFixed(2), r.status, r.confirmation, r.overrideReason,
     ]);

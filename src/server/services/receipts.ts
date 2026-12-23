@@ -113,18 +113,47 @@ export function rejectConfirmation(db: Db, actorId: string, confirmationId: stri
 
 /**
  * Void a receipt entered by mistake. Its allocations stop counting (months become unpaid again)
- * and it leaves account balances. Re-record the correct receipt afterwards.
+ * and it leaves account totals. Re-record the correct receipt afterwards.
+ * If it came from a verified confirmation, that verification is undone too (see below), so the
+ * confirmation never stays "verified" with no money behind it.
  */
 export function voidReceipt(db: Db, actorId: string, receiptId: string, reason: string) {
   return db.$transaction(async (tx) => {
-    const { count } = await tx.receipt.updateMany({
-      where: { id: receiptId, voidedAt: null },
-      data: { voidedAt: new Date(), voidedById: actorId, voidReason: reason },
-    });
-    if (count === 0) throw new ServiceError("Receipt not found or already voided.");
+    await tx.$queryRaw`SELECT id FROM "Receipt" WHERE id = ${receiptId} FOR UPDATE`;
+    const receipt = await tx.receipt.findUnique({ where: { id: receiptId }, select: { voidedAt: true, confirmationId: true } });
+    if (!receipt || receipt.voidedAt) throw new ServiceError("Receipt not found or already voided.");
+    if (receipt.confirmationId) {
+      const c = await tx.donationConfirmation.findUnique({ where: { id: receipt.confirmationId }, select: { status: true } });
+      if (c?.status === "VERIFIED") return undo(tx, actorId, receipt.confirmationId, reason);
+    }
+    await voidRows(tx, actorId, { id: receiptId }, reason);
     await tx.auditLog.create({ data: { actorId, action: "RECEIPT_VOIDED", entityType: "Receipt", entityId: receiptId, reason } });
   });
 }
+
+/**
+ * Undo a verification made by mistake (e.g. the donor confirmed but never paid): the receipt it
+ * created is voided, so the month is unpaid again, and the confirmation becomes "not accepted"
+ * with the reason shown to the donor, who can then confirm again once they really pay.
+ */
+export function undoVerification(db: Db, actorId: string, confirmationId: string, reason: string) {
+  return db.$transaction((tx) => undo(tx, actorId, confirmationId, reason));
+}
+
+async function undo(tx: Tx, actorId: string, confirmationId: string, reason: string) {
+  const { count } = await tx.donationConfirmation.updateMany({
+    where: { id: confirmationId, status: "VERIFIED" },
+    data: { status: "REJECTED", rejectReason: reason, reviewedAt: new Date(), reviewedById: actorId },
+  });
+  if (count === 0) throw new ServiceError("This confirmation is not verified; it may already be undone.");
+  await voidRows(tx, actorId, { confirmationId }, `Verification undone: ${reason}`);
+  await tx.auditLog.create({
+    data: { actorId, action: "VERIFICATION_UNDONE", entityType: "DonationConfirmation", entityId: confirmationId, reason },
+  });
+}
+
+const voidRows = (tx: Tx, actorId: string, where: Prisma.ReceiptWhereInput, reason: string) =>
+  tx.receipt.updateMany({ where: { ...where, voidedAt: null }, data: { voidedAt: new Date(), voidedById: actorId, voidReason: reason } });
 
 /** Apply a receipt's unallocated credit to another of the same donor's months. */
 export function applyCredit(db: Db, actorId: string, receiptId: string, period: Date) {
