@@ -31,7 +31,7 @@ export default async function UsersPage() {
 
   return (
     <div className="grid gap-8">
-      <Section title={`Waiting for approval (${pending.length})`} empty="No pending registrations.">
+      <Section title={`Waiting for approval (${pending.length})`} dot={STATUS.PENDING_APPROVAL.dot} empty="No pending registrations.">
         {pending.map((u) => (
           <Row key={u.id} user={u} detail={`Offered ${u.proposedAmount ? formatTaka(u.proposedAmount) : "—"} · registered ${date(u.createdAt)}`}>
             <ApproveForm userId={u.id} proposedAmount={u.proposedAmount?.toString() ?? ""} />
@@ -40,7 +40,7 @@ export default async function UsersPage() {
         ))}
       </Section>
 
-      <Section title={`Active donors (${active.length})`} empty="No active donors yet.">
+      <Section title={`Active donors (${active.length})`} dot={STATUS.ACTIVE.dot} empty="No active donors yet.">
         {active.map((u) => (
           <Row key={u.id} user={u} detail={`${u.defaultAmount ? formatTaka(u.defaultAmount) : "—"}/month · since ${date(u.approvedAt)}`}>
             <DeactivateForm userId={u.id} />
@@ -48,9 +48,9 @@ export default async function UsersPage() {
         ))}
       </Section>
 
-      <Section title={`Rejected and deactivated (${closed.length})`} empty="None.">
+      <Section title={`Rejected and deactivated (${closed.length})`} dot={STATUS.REJECTED.dot} empty="None.">
         {closed.map((u) => (
-          <Row key={u.id} user={u} detail={u.status === "INACTIVE" ? "Deactivated" : "Rejected"}>
+          <Row key={u.id} user={u} detail={`Registered ${date(u.createdAt)}`}>
             <DeleteForm userId={u.id} name={u.name} receipts={u._count.receipts} confirmations={u._count.confirmations} />
           </Row>
         ))}
@@ -63,10 +63,20 @@ export default async function UsersPage() {
   );
 }
 
-function Section({ title, empty, children }: { title: string; empty: string; children: React.ReactNode[] }) {
+type Status = "PENDING_APPROVAL" | "ACTIVE" | "REJECTED" | "INACTIVE";
+
+/** One colour per donor status: name, badge and section dot all use it. */
+const STATUS: Record<Status, { label: string; name: string; badge: string; dot: string }> = {
+  PENDING_APPROVAL: { label: "Waiting", name: "text-amber-300", badge: "bg-amber-400/15 text-amber-300 ring-amber-400/30", dot: "bg-amber-400" },
+  ACTIVE: { label: "Active", name: "text-green-300", badge: "bg-green-400/15 text-green-300 ring-green-400/30", dot: "bg-green-400" },
+  REJECTED: { label: "Rejected", name: "text-rose-300", badge: "bg-rose-400/15 text-rose-300 ring-rose-400/30", dot: "bg-rose-400" },
+  INACTIVE: { label: "Deactivated", name: "text-muted-foreground", badge: "bg-ink/5 text-muted-foreground ring-ink/15", dot: "bg-ink/30" },
+};
+
+function Section({ title, dot, empty, children }: { title: string; dot: string; empty: string; children: React.ReactNode[] }) {
   return (
     <section className="grid gap-3">
-      <h2 className="text-lg font-semibold">{title}</h2>
+      <h2 className="flex items-center gap-2 text-lg font-semibold"><span className={`size-2.5 rounded-full ${dot}`} />{title}</h2>
       {children.length ? <ul className="glass divide-y divide-ink/10 overflow-hidden">{children}</ul> : <p className="text-sm text-muted-foreground">{empty}</p>}
     </section>
   );
@@ -74,13 +84,20 @@ function Section({ title, empty, children }: { title: string; empty: string; chi
 
 function Row({
   user, detail, children,
-}: { user: { id: string; name: string; email: string; phone: string | null }; detail: string; children?: React.ReactNode }) {
+}: { user: { id: string; name: string; email: string; phone: string | null; status: Status }; detail: string; children?: React.ReactNode }) {
+  const st = STATUS[user.status];
   return (
     <li className="flex flex-wrap items-start justify-between gap-4 p-3">
       <div className="min-w-0">
-        <Link href={`/admin/users/${user.id}`} className="group inline-flex items-center gap-1 font-medium hover:text-teal-300">
-          {user.name}<ChevronRight className="size-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-teal-300" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/admin/users/${user.id}`} className={`group inline-flex items-center gap-1 font-semibold hover:underline ${st.name}`}>
+            {user.name}<ChevronRight className="size-4 text-muted-foreground transition group-hover:translate-x-0.5" />
+          </Link>
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${st.badge}`}>
+            <span className="size-1.5 rounded-full bg-current" />
+            {st.label}
+          </span>
+        </div>
         <div className="text-sm text-muted-foreground break-all">{user.email} · {user.phone ?? "no phone"}</div>
         <div className="text-sm text-muted-foreground">{detail}</div>
       </div>
