@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { donorMonths } from "@/server/services/contributions";
 import { collectedByType } from "@/server/services/ledger";
 import {
-  applyCredit, rejectConfirmation, recordReceipt, type ReceiptInput, undoVerification, verifyConfirmation, voidReceipt,
+  applyCredit, deleteVoidedReceipt, rejectConfirmation, recordReceipt, type ReceiptInput, undoVerification, verifyConfirmation, voidReceipt,
 } from "@/server/services/receipts";
 
 import { makeUser, resetDb, testDb } from "./helpers/db";
@@ -127,7 +127,7 @@ describe("recordReceipt and allocation", () => {
   it("is blocked while the donor has a confirmation waiting for that month, to prevent a double entry", async () => {
     const c = await confirm(); // PENDING for DEC
     await expect(recordReceipt(testDb, admin.id, DONOR, DEC, input("1000.00"))).rejects.toThrow(
-      /confirmation waiting for December 2026.*Verify it on the Confirmations page/,
+      /already confirmed December 2026. Verify or reject it on the Confirmations page/,
     );
     expect((await month(DEC)).paid.toFixed(2)).toBe("0.00");
     expect(await testDb.receipt.count()).toBe(0);
@@ -145,7 +145,7 @@ describe("recordReceipt and allocation", () => {
   it("applying credit to a month with a waiting confirmation is blocked too", async () => {
     const { receipt } = await recordReceipt(testDb, admin.id, DONOR, NOV, input("1500.00"));
     await confirm(); // PENDING for DEC
-    await expect(applyCredit(testDb, admin.id, receipt.id, DEC)).rejects.toThrow(/confirmation waiting for December 2026/);
+    await expect(applyCredit(testDb, admin.id, receipt.id, DEC)).rejects.toThrow(/already confirmed December 2026/);
     expect((await month(DEC)).paid.toFixed(2)).toBe("0.00");
   });
 
@@ -202,5 +202,29 @@ describe("undoVerification", () => {
   it("refuses a confirmation that is still pending", async () => {
     const c = await confirm();
     await expect(undoVerification(testDb, admin.id, c.id, "oops")).rejects.toThrow(/not verified/);
+  });
+});
+
+describe("deleteVoidedReceipt", () => {
+  it("deletes only a voided receipt, with its allocations, and audits it", async () => {
+    const { receipt } = await recordReceipt(testDb, admin.id, DONOR, DEC, input("600.00"));
+    await expect(deleteVoidedReceipt(testDb, admin.id, receipt.id)).rejects.toThrow(/Void it first/);
+    expect((await month(DEC)).paid.toFixed(2)).toBe("600.00");
+
+    await voidReceipt(testDb, admin.id, receipt.id, "Wrong donor");
+    await deleteVoidedReceipt(testDb, admin.id, receipt.id);
+    expect(await testDb.receipt.findUnique({ where: { id: receipt.id } })).toBeNull();
+    expect(await testDb.receiptAllocation.count({ where: { receiptId: receipt.id } })).toBe(0);
+    expect((await month(DEC)).paid.toFixed(2)).toBe("0.00");
+    expect(await testDb.auditLog.findFirst({ where: { action: "RECEIPT_DELETED", entityId: receipt.id } })).toMatchObject({
+      actorId: admin.id, after: { amount: "600.00", voidReason: "Wrong donor" },
+    });
+    await expect(deleteVoidedReceipt(testDb, admin.id, receipt.id)).rejects.toThrow(/not found/);
+  });
+
+  it("the database still refuses to delete a live receipt or its allocations directly", async () => {
+    const { receipt } = await recordReceipt(testDb, admin.id, DONOR, DEC, input("600.00"));
+    await expect(testDb.receiptAllocation.deleteMany({ where: { receiptId: receipt.id } })).rejects.toThrow(/append-only/);
+    await expect(testDb.receipt.delete({ where: { id: receipt.id } })).rejects.toThrow(/void them instead/);
   });
 });

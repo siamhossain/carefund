@@ -86,10 +86,7 @@ async function noWaitingConfirmation(tx: Tx, userId: string, period: Date) {
     select: { user: { select: { name: true } } },
   });
   if (waiting) {
-    throw new ServiceError(
-      `${waiting.user.name} has a confirmation waiting for ${periodLabel(period)}. Verify it on the Confirmations page ` +
-      "(choose the account it came into, e.g. Cash), or reject it first. This prevents recording the same payment twice.",
-    );
+    throw new ServiceError(`${waiting.user.name} already confirmed ${periodLabel(period)}. Verify or reject it on the Confirmations page.`);
   }
 }
 
@@ -147,6 +144,33 @@ export function voidReceipt(db: Db, actorId: string, receiptId: string, reason: 
     }
     await voidRows(tx, actorId, { id: receiptId }, reason);
     await tx.auditLog.create({ data: { actorId, action: "RECEIPT_VOIDED", entityType: "Receipt", entityId: receiptId, reason } });
+  });
+}
+
+/**
+ * Delete a receipt that was already voided (it no longer counts anywhere), with its old
+ * allocations, to tidy the list. Live receipts can't be deleted: void them first. Audited.
+ */
+export function deleteVoidedReceipt(db: Db, actorId: string, receiptId: string) {
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Receipt" WHERE id = ${receiptId} FOR UPDATE`;
+    const r = await tx.receipt.findUnique({
+      where: { id: receiptId },
+      select: { amount: true, receivedAt: true, reference: true, voidedAt: true, voidReason: true, user: { select: { name: true } }, account: { select: { name: true } } },
+    });
+    if (!r) throw new ServiceError("Receipt not found; it may already be deleted.");
+    if (!r.voidedAt) throw new ServiceError("Only a voided receipt can be deleted. Void it first.");
+    await tx.receiptAllocation.deleteMany({ where: { receiptId } });
+    await tx.receipt.delete({ where: { id: receiptId } });
+    await tx.auditLog.create({
+      data: {
+        actorId, action: "RECEIPT_DELETED", entityType: "Receipt", entityId: receiptId,
+        after: {
+          donor: r.user.name, amount: r.amount.toFixed(2), receivedAt: r.receivedAt.toISOString(),
+          account: r.account.name, reference: r.reference, voidReason: r.voidReason,
+        },
+      },
+    });
   });
 }
 

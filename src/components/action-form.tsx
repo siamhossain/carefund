@@ -59,7 +59,7 @@ export function Select({ options, ...props }: React.SelectHTMLAttributes<HTMLSel
 export function ReceiptFields({ accounts, amount = "", today }: { accounts: { id: string; name: string }[]; amount?: string; today: string }) {
   return (
     <>
-      <Field label="Amount (৳)"><TextInput name="amount" defaultValue={amount} inputMode="decimal" className="w-24" required /></Field>
+      <Field label="Amount (৳)"><TextInput name="amount" defaultValue={amount} placeholder="e.g. 1000" inputMode="decimal" className="w-24" required /></Field>
       <Field label="Into account"><Select name="accountId" options={accounts.map((a) => ({ value: a.id, label: a.name }))} /></Field>
       <Field label="Received on"><DateInput name="receivedAt" defaultValue={today} max={today} required /></Field>
       <Field label="Reference"><TextInput name="reference" placeholder="TrxID / slip no." className="w-32" /></Field>

@@ -5,8 +5,10 @@ import {
 } from "@/lib/validation/receipts";
 import { db } from "@/server/db";
 import {
-  applyCredit, recordReceipt, rejectConfirmation, undoVerification, verifyConfirmation, voidReceipt,
+  applyCredit, deleteVoidedReceipt, recordReceipt, rejectConfirmation, undoVerification, verifyConfirmation, voidReceipt,
 } from "@/server/services/receipts";
+
+import { idSchema } from "@/lib/validation/ledger";
 
 import { type ActionState, adminAction } from "./shared";
 
@@ -56,4 +58,8 @@ export async function undoVerificationAction(_: ActionState, formData: FormData)
     rejectConfirmationSchema, formData, (actor, i) => undoVerification(db, actor, i.confirmationId, i.reason),
     "Verification undone. The month is unpaid again and the donor can confirm again.", paths,
   );
+}
+
+export async function deleteVoidedReceiptAction(_: ActionState, formData: FormData) {
+  return adminAction(idSchema, formData, (actor, i) => deleteVoidedReceipt(db, actor, i.id), "Receipt deleted.", paths);
 }

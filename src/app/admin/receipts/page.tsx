@@ -5,7 +5,8 @@ import { addMonths, currentPeriod, formatPeriod, periodLabel, todayInDhaka } fro
 import { periodSchema } from "@/lib/validation/receipts";
 import { Button } from "@/components/ui/button";
 import { Pagination, pageFrom } from "@/components/ui-kit";
-import { applyCreditAction, recordReceiptAction, voidReceiptAction } from "@/server/actions/receipts";
+import { ConfirmDelete } from "@/components/confirm-delete";
+import { applyCreditAction, deleteVoidedReceiptAction, recordReceiptAction, voidReceiptAction } from "@/server/actions/receipts";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { formatDate } from "@/lib/date";
@@ -50,8 +51,8 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/admin/r
     <div className="grid gap-8">
       <section className="grid gap-3">
         <h1 className="text-2xl font-bold sm:text-3xl">Add a payment</h1>
-        <p className="text-sm text-muted-foreground">
-          Use this when a donor paid but did not confirm in the app (for example, cash or the rest of a part payment). The money goes to the month you choose; anything extra is kept as credit for another month.
+        <p className="mb-3 text-sm text-muted-foreground">
+          Use this when a donor paid but did not confirm in the app (e.g. cash, or the rest of a part payment). Any extra is kept as credit.
         </p>
         {accounts.length === 0 ? (
           <p className="text-sm text-destructive">Add a fund account first (Accounts page).</p>
@@ -80,9 +81,9 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/admin/r
             const allocated = r.allocations.reduce((s, a) => s.plus(a.amount), new Prisma.Decimal(0));
             const credit = r.amount.minus(allocated);
             return (
-              <li key={r.id} className={`grid gap-2 p-3 ${r.voidedAt ? "opacity-60" : ""}`}>
+              <li key={r.id} className="grid gap-2 p-3">
                 <div className="flex flex-wrap justify-between gap-2">
-                  <div>
+                  <div className={r.voidedAt ? "opacity-60" : ""}>
                     <span className="font-medium">{r.user.name}</span>{" "}
                     <span className={`tabular-nums ${r.voidedAt ? "line-through" : ""}`}>{formatTaka(r.amount)}</span>
                     <div className="text-sm text-muted-foreground">
@@ -97,6 +98,12 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/admin/r
                     </div>
                     {r.voidedAt && <div className="text-sm text-destructive">Voided: {r.voidReason}</div>}
                   </div>
+                  {r.voidedAt && (
+                    <ConfirmDelete action={deleteVoidedReceiptAction} id={r.id} title="Delete this voided receipt?" confirmLabel="Delete receipt">
+                      <span className="font-medium text-foreground">{r.user.name} · {formatTaka(r.amount)}</span> was voided and no longer
+                      counts anywhere. Deleting removes it from this list. The audit log keeps a record of it.
+                    </ConfirmDelete>
+                  )}
                   {!r.voidedAt && (
                     <div className="grid gap-2">
                       {credit.gt(0) && (
