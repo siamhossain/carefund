@@ -17,7 +17,7 @@ export default async function ConfirmationsPage() {
   const [pending, accounts, verified] = await Promise.all([
     db.donationConfirmation.findMany({
       where: { status: "PENDING" },
-      orderBy: { submittedAt: "asc" },
+      orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
       select: { id: true, period: true, submittedAt: true, user: { select: { id: true, name: true, phone: true } } },
     }),
     db.fundAccount.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
