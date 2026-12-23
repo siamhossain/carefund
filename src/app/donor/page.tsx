@@ -1,9 +1,10 @@
-import { ChartColumn, ChevronRight, Clock, HandHeart, ReceiptText, Users } from "lucide-react";
+import { ChartColumn, ChevronRight, CircleCheck, Clock, HandHeart, Info, ReceiptText, Send, Users } from "lucide-react";
 import Link from "next/link";
 
 import { ActionButton } from "@/components/action-button";
 import { FundSummaryCards } from "@/components/fund-summary";
 import { StatusBadge } from "@/components/status-badge";
+import { ProgressBar } from "@/components/ui-kit";
 import { Prisma } from "@/generated/prisma/client";
 import { formatTaka } from "@/lib/money";
 import { currentPeriod, periodLabel } from "@/lib/period";
@@ -40,7 +41,7 @@ export default async function DonorHome() {
         <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Hello, {user.name.split(" ")[0]} 👋</h1>
       </div>
 
-      {/* Your donation this month: one slim line */}
+      {/* Your donation this month */}
       {thisMonth ? <ThisMonth month={thisMonth} /> : <p className="glass p-4 text-sm">No donation is due this month.</p>}
 
       {/* Shortcuts, like app icons */}
@@ -67,27 +68,77 @@ export default async function DonorHome() {
 
 function ThisMonth({ month }: { month: DonorMonth }) {
   const c = month.confirmation;
-  const due = month.expected.minus(month.paid);
+  const due = Prisma.Decimal.max(month.expected.minus(month.paid), 0);
+  const name = periodLabel(month.period).split(" ")[0];
+  const paidInFull = month.status === "PAID";
+  const ratio = month.expected.gt(0) ? Number(month.paid.div(month.expected).toFixed(4)) : 1;
+
   return (
-    <section className="glass flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
-      <div className="flex items-center gap-3 text-sm whitespace-nowrap sm:gap-4">
-        <HandHeart className="hidden size-5 shrink-0 text-teal-300 sm:block" />
-        <span><span className="text-xs text-muted-foreground sm:text-sm">Donation</span><b className="font-display ml-1 tabular-nums">{t(month.expected)}</b></span>
-        <span><span className="text-xs text-muted-foreground sm:text-sm">Due</span><b className={`font-display ml-1 tabular-nums ${due.gt(0) ? "text-amber-200" : "text-green-300"}`}>{t(due.isNeg() ? new Prisma.Decimal(0) : due)}</b></span>
+    <section className="glass p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <HandHeart className="size-4 text-teal-300" /> Your {name} donation
+          </p>
+          <p className={`font-display mt-1 text-3xl font-bold tabular-nums ${paidInFull ? "text-green-300" : "text-amber-300"}`}>
+            {t(paidInFull ? month.paid : due)}
+            <span className="ml-1.5 text-base font-medium text-muted-foreground">{paidInFull ? "paid" : "due"}</span>
+          </p>
+        </div>
         <StatusBadge status={month.status} />
       </div>
-      {month.status === "PAID" ? (
-        <span className="text-xs text-green-300">Thank you! 💜</span>
-      ) : c?.status === "PENDING" ? (
-        <span className="flex items-center gap-1.5 text-xs text-teal-200"><Clock className="size-3.5" /> Awaiting admin check</span>
-      ) : c?.status === "VERIFIED" ? (
-        <span className="text-xs text-muted-foreground">Verified by admin</span>
-      ) : (
-        <div className="flex items-center gap-2">
-          {c?.status === "REJECTED" && <span className="text-xs text-rose-300" title={c.rejectReason ?? undefined}>Not accepted: {c.rejectReason}</span>}
-          <ActionButton action={confirmDonationAction} label="Confirm donation" pendingLabel="Confirming…" size="sm" />
-        </div>
-      )}
+
+      <div className="mt-3 grid gap-1.5">
+        <ProgressBar value={ratio} />
+        <p className="text-xs text-muted-foreground">Paid {t(month.paid)} of {t(month.expected)}</p>
+      </div>
+
+      <div className="mt-4">
+        {paidInFull ? (
+          <Note tone="bg-green-400/10 text-green-300 ring-green-400/25" icon={CircleCheck}>
+            Thank you! Your {name} donation is complete.
+          </Note>
+        ) : c?.status === "PENDING" ? (
+          <Note tone="bg-amber-400/10 text-amber-300 ring-amber-400/25" icon={Clock}>
+            Confirmation sent. The admin will check your payment and mark {name} as paid. Nothing else to do.
+          </Note>
+        ) : c?.status === "VERIFIED" ? (
+          <Note tone="bg-sky-400/10 text-sky-300 ring-sky-400/25" icon={Info}>
+            The admin received part of it. {t(due)} is still due for {name}.
+          </Note>
+        ) : (
+          <div className="bg-brand rounded-2xl p-4 text-white shadow-md">
+            <p className="flex items-center gap-2 font-semibold"><Send className="size-4" /> Sent your donation?</p>
+            <p className="mt-1 text-sm text-white/85">
+              After you pay by bKash, bank or cash, tap the button. It tells the admin to check your payment and mark {name} as paid.
+            </p>
+            {c?.status === "REJECTED" && (
+              <p className="mt-3 rounded-xl bg-white/15 px-3 py-2 text-sm">
+                Last time it was not accepted: <b>{c.rejectReason}</b>. Please check, then confirm again.
+              </p>
+            )}
+            <div className="mt-4">
+              <ActionButton
+                action={confirmDonationAction}
+                label={`Confirm my ${name} donation`}
+                pendingLabel="Sending…"
+                size="lg"
+                icon={<CircleCheck className="size-5" />}
+                className="h-12 w-full bg-white text-base font-semibold text-[#0F766E] shadow-lg ring-4 ring-white/25 hover:bg-white/90 hover:brightness-100"
+                messageClassName="text-white/90"
+              />
+            </div>
+          </div>
+        )}
+      </div>
     </section>
+  );
+}
+
+function Note({ tone, icon: Icon, children }: { tone: string; icon: typeof Info; children: React.ReactNode }) {
+  return (
+    <p className={`flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm ring-1 ${tone}`}>
+      <Icon className="mt-0.5 size-4 shrink-0" /> <span>{children}</span>
+    </p>
   );
 }
