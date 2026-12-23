@@ -19,19 +19,15 @@ export const accountSchema = z.object({
 
 export const accountActiveSchema = z.object({ accountId: id("an account"), active: z.enum(["true", "false"]).transform((v) => v === "true") });
 
+export const EXPENSE_CATEGORIES = ["Medicine", "Dialysis", "Hospital", "Diagnostics", "Surgery", "Transport", "Food", "Shopping", "Others"] as const;
+
 export const expenseSchema = z.object({
-  accountId: id("an account"),
   amount: amountSchema,
   date: dateSchema,
   description: z.string().trim().min(3, "Describe the expense").max(200),
-  category: z.string().trim().min(2, "Choose a category").max(50),
+  category: z.enum(EXPENSE_CATEGORIES, "Choose a category"),
   reference: optionalText(100),
 });
 
-export const transferSchema = z
-  .object({ fromAccountId: id("the source account"), toAccountId: id("the destination account"), amount: amountSchema, date: dateSchema, note: optionalText(200) })
-  .refine((t) => t.fromAccountId !== t.toAccountId, { message: "Choose two different accounts", path: ["toAccountId"] });
-
 export const voidSchema = z.object({ id: id("a row"), reason: reasonSchema });
 
-export const EXPENSE_CATEGORIES = ["Medicine", "Hospital", "Diagnostics", "Surgery", "Transport", "Food", "Other"];

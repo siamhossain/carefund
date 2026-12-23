@@ -92,7 +92,7 @@ export async function rangeReport(db: Db, from: string, to: string) {
     db.expense.findMany({
       where: { voidedAt: null, date: { gte: new Date(`${from}T00:00:00Z`), lte: new Date(`${to}T00:00:00Z`) } },
       orderBy: { date: "asc" },
-      select: { date: true, amount: true, category: true, description: true, reference: true, account: { select: { name: true } } },
+      select: { date: true, amount: true, category: true, description: true, reference: true },
     }),
   ]);
   const group = <T extends { amount: Prisma.Decimal }>(xs: T[], key: (x: T) => string) => {

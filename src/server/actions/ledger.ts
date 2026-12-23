@@ -1,10 +1,8 @@
 "use server";
 
-import { accountActiveSchema, accountSchema, expenseSchema, transferSchema, voidSchema } from "@/lib/validation/ledger";
+import { accountActiveSchema, accountSchema, expenseSchema, voidSchema } from "@/lib/validation/ledger";
 import { db } from "@/server/db";
-import {
-  createAccount, recordExpense, recordTransfer, setAccountActive, voidExpense, voidTransfer,
-} from "@/server/services/ledger";
+import { createAccount, recordExpense, setAccountActive, voidExpense } from "@/server/services/ledger";
 
 import { type ActionState, adminAction } from "./shared";
 
@@ -21,10 +19,4 @@ export async function recordExpenseAction(_: ActionState, f: FormData) {
 }
 export async function voidExpenseAction(_: ActionState, f: FormData) {
   return adminAction(voidSchema, f, (actor, i) => voidExpense(db, actor, i.id, i.reason), "Voided.", paths);
-}
-export async function recordTransferAction(_: ActionState, f: FormData) {
-  return adminAction(transferSchema, f, (actor, i) => recordTransfer(db, actor, i), "Transfer recorded.", paths);
-}
-export async function voidTransferAction(_: ActionState, f: FormData) {
-  return adminAction(voidSchema, f, (actor, i) => voidTransfer(db, actor, i.id, i.reason), "Voided.", paths);
 }

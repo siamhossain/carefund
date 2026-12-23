@@ -42,8 +42,8 @@ export async function GET(request: Request, { params }: RouteContext<"/api/expor
         x.allocations.map((a) => `${formatPeriod(a.contribution.period)}: ${a.amount.toFixed(2)}`).join("; "),
       ]);
     } else {
-      header = ["Date", "Category", "Description", "Amount", "Account", "Reference"];
-      rows = r.expenses.map((x) => [day(x.date, "UTC"), x.category, x.description, x.amount.toFixed(2), x.account.name, x.reference]);
+      header = ["Date", "Category", "Description", "Amount", "Reference"];
+      rows = r.expenses.map((x) => [day(x.date, "UTC"), x.category, x.description, x.amount.toFixed(2), x.reference]);
     }
   } else {
     return new Response("Unknown report", { status: 404 });

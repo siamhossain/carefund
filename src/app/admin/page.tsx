@@ -133,7 +133,7 @@ export default async function AdminDashboard() {
           </Link>
         ))}
       </div>
-      <p className="mt-6 flex items-center gap-2 text-xs text-muted-foreground"><Landmark className="size-3.5" /> Balances are calculated from every receipt, expense and transfer; voided entries are ignored.</p>
+      <p className="mt-6 flex items-center gap-2 text-xs text-muted-foreground"><Landmark className="size-3.5" /> Figures are calculated from every receipt and expense; voided entries are ignored.</p>
     </>
   );
 }
