@@ -71,6 +71,7 @@ function ThisMonth({ month }: { month: DonorMonth }) {
   const due = Prisma.Decimal.max(month.expected.minus(month.paid), 0);
   const name = periodLabel(month.period).split(" ")[0];
   const paidInFull = month.status === "PAID";
+  const partly = month.paid.gt(0); // part paid: the button is for the rest
   const ratio = month.expected.gt(0) ? Number(month.paid.div(month.expected).toFixed(4)) : 1;
 
   return (
@@ -102,15 +103,15 @@ function ThisMonth({ month }: { month: DonorMonth }) {
           <Note tone="bg-amber-400/10 text-amber-300 ring-amber-400/25" icon={Clock}>
             Confirmation sent. The admin will check your payment and mark {name} as paid. Nothing else to do.
           </Note>
-        ) : c?.status === "VERIFIED" ? (
-          <Note tone="bg-sky-400/10 text-sky-300 ring-sky-400/25" icon={Info}>
-            The admin received part of it. {t(due)} is still due for {name}.
-          </Note>
         ) : (
           <div className="bg-brand rounded-2xl p-4 text-white shadow-md">
-            <p className="flex items-center gap-2 font-semibold"><Send className="size-4" /> Sent your donation?</p>
+            <p className="flex items-center gap-2 font-semibold">
+              <Send className="size-4" /> {partly ? "Paid the rest?" : "Sent your donation?"}
+            </p>
             <p className="mt-1 text-sm text-white/85">
-              After you pay by bKash, bank or cash, tap the button. It tells the admin to check your payment and mark {name} as paid.
+              {partly
+                ? `The admin received ${t(month.paid)}; ${t(due)} is still due. After you pay the rest, tap the button so the admin can check it.`
+                : `After you pay by bKash, bank or cash, tap the button. It tells the admin to check your payment and mark ${name} as paid.`}
             </p>
             {c?.status === "REJECTED" && (
               <p className="mt-3 rounded-xl bg-white/15 px-3 py-2 text-sm">
@@ -120,7 +121,7 @@ function ThisMonth({ month }: { month: DonorMonth }) {
             <div className="mt-4">
               <ActionButton
                 action={confirmDonationAction}
-                label={`Confirm my ${name} donation`}
+                label={partly ? `Confirm the rest (${t(due)})` : `Confirm my ${name} donation`}
                 pendingLabel="Sending…"
                 size="lg"
                 icon={<CircleCheck className="size-5" />}

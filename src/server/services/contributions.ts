@@ -120,7 +120,7 @@ export async function confirmDonation(db: Db, userId: string, now = new Date()) 
       return confirmation;
     });
   } catch (err) {
-    // Partial unique index: one PENDING/VERIFIED confirmation per donor per month.
+    // Partial unique index: one PENDING confirmation per donor per month (a part payment may be followed by another).
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
       throw new ServiceError("You have already confirmed this month. An admin will verify it soon.");
     }

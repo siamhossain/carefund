@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { donorMonths } from "@/server/services/contributions";
+import { confirmDonation, donorMonths } from "@/server/services/contributions";
 import { collectedByType } from "@/server/services/ledger";
 import {
   applyCredit, deleteVoidedReceipt, rejectConfirmation, recordReceipt, type ReceiptInput, undoVerification, verifyConfirmation, voidReceipt,
@@ -226,5 +226,34 @@ describe("deleteVoidedReceipt", () => {
     const { receipt } = await recordReceipt(testDb, admin.id, DONOR, DEC, input("600.00"));
     await expect(testDb.receiptAllocation.deleteMany({ where: { receiptId: receipt.id } })).rejects.toThrow(/append-only/);
     await expect(testDb.receipt.delete({ where: { id: receipt.id } })).rejects.toThrow(/void them instead/);
+  });
+});
+
+describe("paying the rest after a part payment", () => {
+  const IN_DEC = new Date("2026-12-15T06:00:00Z");
+
+  it("lets the donor confirm again for the rest, one waiting confirmation at a time", async () => {
+    const first = await confirmDonation(testDb, DONOR, IN_DEC);
+    await verifyConfirmation(testDb, admin.id, first.id, input("400.00"));
+    expect(await month(DEC)).toMatchObject({ status: "PARTIAL", confirmation: { status: "VERIFIED" } });
+
+    const second = await confirmDonation(testDb, DONOR, IN_DEC); // for the remaining 600
+    expect((await month(DEC)).confirmation?.status).toBe("PENDING");
+    await expect(confirmDonation(testDb, DONOR, IN_DEC)).rejects.toThrow(/already confirmed/);
+
+    await verifyConfirmation(testDb, admin.id, second.id, input("600.00"));
+    expect(await month(DEC)).toMatchObject({ status: "PAID" });
+    await expect(confirmDonation(testDb, DONOR, IN_DEC)).rejects.toThrow(/already fully paid/);
+  });
+
+  it("undoing the second verification leaves the first one in place", async () => {
+    const first = await confirmDonation(testDb, DONOR, IN_DEC);
+    await verifyConfirmation(testDb, admin.id, first.id, input("400.00"));
+    const second = await confirmDonation(testDb, DONOR, IN_DEC);
+    await verifyConfirmation(testDb, admin.id, second.id, input("600.00"));
+
+    await undoVerification(testDb, admin.id, second.id, "Second payment not received");
+    expect(await month(DEC)).toMatchObject({ status: "PARTIAL" });
+    expect((await month(DEC)).paid.toFixed(2)).toBe("400.00");
   });
 });
