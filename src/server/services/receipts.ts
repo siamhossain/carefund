@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
-import { formatPeriod } from "@/lib/period";
+import { formatPeriod, periodLabel } from "@/lib/period";
 
 import { ServiceError } from "./errors";
 
@@ -75,10 +75,29 @@ async function createReceipt(
 }
 
 /** Money received without a confirmation (e.g. the rest of a partial payment). */
+/**
+ * A payment added from the Receipts page must not double a payment the donor has already
+ * confirmed: while a confirmation for that month waits for verification, the admin settles it on
+ * the Confirmations page (Verify, choosing the account it came into) or rejects it first.
+ */
+async function noWaitingConfirmation(tx: Tx, userId: string, period: Date) {
+  const waiting = await tx.donationConfirmation.findFirst({
+    where: { userId, period, status: "PENDING" },
+    select: { user: { select: { name: true } } },
+  });
+  if (waiting) {
+    throw new ServiceError(
+      `${waiting.user.name} has a confirmation waiting for ${periodLabel(period)}. Verify it on the Confirmations page ` +
+      "(choose the account it came into, e.g. Cash), or reject it first. This prevents recording the same payment twice.",
+    );
+  }
+}
+
 export function recordReceipt(db: Db, actorId: string, userId: string, period: Date, input: ReceiptInput) {
   return db.$transaction(async (tx) => {
     const donor = await tx.user.findUnique({ where: { id: userId }, select: { role: true } });
     if (donor?.role !== "DONOR") throw new ServiceError("Choose a donor.");
+    await noWaitingConfirmation(tx, userId, period);
     return createReceipt(tx, actorId, userId, period, input, null, "RECEIPT_RECORDED");
   });
 }
@@ -166,6 +185,7 @@ export function applyCredit(db: Db, actorId: string, receiptId: string, period: 
     if (!r || r.voidedAt) throw new ServiceError("Receipt not found or voided.");
     const credit = r.allocations.reduce((s, a) => s.minus(a.amount), r.amount);
     if (credit.lte(0)) throw new ServiceError("This receipt has no unallocated credit.");
+    await noWaitingConfirmation(tx, r.userId, period);
     const contributionId = await contributionFor(tx, r.userId, period);
     const allocated = await allocate(tx, receiptId, contributionId, credit);
     if (allocated.lte(0)) throw new ServiceError(`${formatPeriod(period)} is already fully paid.`);

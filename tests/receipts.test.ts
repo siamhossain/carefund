@@ -124,6 +124,31 @@ describe("recordReceipt and allocation", () => {
     expect(allocations._sum.amount?.toFixed(2)).toBe("1000.00");
   });
 
+  it("is blocked while the donor has a confirmation waiting for that month, to prevent a double entry", async () => {
+    const c = await confirm(); // PENDING for DEC
+    await expect(recordReceipt(testDb, admin.id, DONOR, DEC, input("1000.00"))).rejects.toThrow(
+      /confirmation waiting for December 2026.*Verify it on the Confirmations page/,
+    );
+    expect((await month(DEC)).paid.toFixed(2)).toBe("0.00");
+    expect(await testDb.receipt.count()).toBe(0);
+
+    // Another month is fine.
+    await recordReceipt(testDb, admin.id, DONOR, NOV, input("1000.00"));
+    expect((await month(NOV)).status).toBe("PAID");
+
+    // Once the confirmation is rejected, the payment can be added.
+    await rejectConfirmation(testDb, admin.id, c.id, "Not received");
+    await recordReceipt(testDb, admin.id, DONOR, DEC, input("1000.00"));
+    expect((await month(DEC)).status).toBe("PAID");
+  });
+
+  it("applying credit to a month with a waiting confirmation is blocked too", async () => {
+    const { receipt } = await recordReceipt(testDb, admin.id, DONOR, NOV, input("1500.00"));
+    await confirm(); // PENDING for DEC
+    await expect(applyCredit(testDb, admin.id, receipt.id, DEC)).rejects.toThrow(/confirmation waiting for December 2026/);
+    expect((await month(DEC)).paid.toFixed(2)).toBe("0.00");
+  });
+
   it("refuses months without an obligation", async () => {
     await expect(recordReceipt(testDb, admin.id, DONOR, new Date(Date.UTC(2026, 0, 1)), input("10.00"))).rejects.toThrow(/no obligation/);
   });
