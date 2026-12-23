@@ -15,7 +15,7 @@ export default async function DonorLayout({ children }: LayoutProps<"/donor">) {
     <>
       <header className="sticky top-0 z-10 border-b border-ink/10 bg-sidebar backdrop-blur-xl">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3">
-          <Brand subtitle="Donor" />
+          <Brand subtitle="Donor" href="/donor" />
           <div className="flex items-center gap-3 text-sm">
             <span className="flex items-center gap-2 rounded-full py-1 pr-1 sm:bg-ink/5 sm:pr-3 sm:pl-1 sm:ring-1 sm:ring-ink/10" title={user.name}>
               <span className="grid size-7 place-items-center rounded-full bg-primary/15 text-xs font-semibold text-primary ring-1 ring-primary/25">

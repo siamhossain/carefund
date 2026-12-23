@@ -20,7 +20,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     <div className="flex flex-1 flex-col lg:flex-row">
       <aside className="z-10 border-b border-ink/10 bg-sidebar backdrop-blur-xl lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-b-0">
         <div className="flex items-center justify-between gap-3 p-4 lg:p-5">
-          <Brand subtitle="Admin" />
+          <Brand subtitle="Admin" href="/admin" />
           <div className="flex items-center gap-2">
             <ThemeToggle />
             <LogoutButton className="lg:hidden" />

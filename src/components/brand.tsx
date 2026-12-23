@@ -1,8 +1,10 @@
 import { HeartPulse } from "lucide-react";
+import Link from "next/link";
 
-export function Brand({ subtitle }: { subtitle?: string }) {
-  return (
-    <div className="flex items-center gap-3">
+/** Logo + name. With `href` it is a link home (the dashboard), like most apps. */
+export function Brand({ subtitle, href }: { subtitle?: string; href?: string }) {
+  const content = (
+    <>
       <span className="bg-brand grid size-9 place-items-center rounded-xl shadow-sm">
         <HeartPulse className="size-5 text-white" />
       </span>
@@ -10,6 +12,13 @@ export function Brand({ subtitle }: { subtitle?: string }) {
         <span className="font-display gradient-text block text-lg font-bold">CareFund</span>
         {subtitle && <span className="block text-xs text-muted-foreground">{subtitle}</span>}
       </span>
-    </div>
+    </>
+  );
+  return href ? (
+    <Link href={href} aria-label="CareFund home" className="flex items-center gap-3">
+      {content}
+    </Link>
+  ) : (
+    <div className="flex items-center gap-3">{content}</div>
   );
 }
