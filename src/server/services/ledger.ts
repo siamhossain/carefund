@@ -5,7 +5,11 @@ import { ServiceError } from "./errors";
 type Tx = Prisma.TransactionClient;
 type Db = Pick<PrismaClient, "$transaction" | "$queryRaw">;
 
-export type AccountCollection = { id: string; name: string; type: "BANK" | "BKASH" | "CASH" | "OTHER"; active: boolean; collected: Prisma.Decimal };
+export type AccountCollection = {
+  id: string; name: string; type: "BANK" | "BKASH" | "CASH" | "OTHER"; active: boolean; collected: Prisma.Decimal;
+  /** Has any receipt (voided too), expense or transfer: such an account can only be deactivated, never deleted. */
+  used: boolean;
+};
 
 /**
  * Fund accounts (bKash, bank…) only track WHERE donations came in: each account's figure is the
@@ -13,9 +17,12 @@ export type AccountCollection = { id: string; name: string; type: "BANK" | "BKAS
  * not tied to an account, so nothing here is a spendable balance.
  */
 export async function accountCollections(db: Pick<PrismaClient, "$queryRaw"> | Tx): Promise<AccountCollection[]> {
-  const rows = await db.$queryRaw<{ id: string; name: string; type: AccountCollection["type"]; active: boolean; collected: Prisma.Decimal | string }[]>`
+  const rows = await db.$queryRaw<(Omit<AccountCollection, "collected"> & { collected: Prisma.Decimal | string })[]>`
     SELECT a.id, a.name, a.type, a.active,
-      COALESCE((SELECT SUM(amount) FROM "Receipt" WHERE "accountId" = a.id AND "voidedAt" IS NULL), 0) AS collected
+      COALESCE((SELECT SUM(amount) FROM "Receipt" WHERE "accountId" = a.id AND "voidedAt" IS NULL), 0) AS collected,
+      (EXISTS (SELECT 1 FROM "Receipt" WHERE "accountId" = a.id)
+        OR EXISTS (SELECT 1 FROM "Expense" WHERE "accountId" = a.id)
+        OR EXISTS (SELECT 1 FROM "Transfer" WHERE "fromAccountId" = a.id OR "toAccountId" = a.id)) AS used
     FROM "FundAccount" a
     ORDER BY a.active DESC, a.name`;
   return rows.map((r) => ({ ...r, collected: new Prisma.Decimal(r.collected) }));
@@ -77,6 +84,28 @@ export function setAccountActive(db: Db, actorId: string, accountId: string, act
     const { count } = await tx.fundAccount.updateMany({ where: { id: accountId }, data: { active } });
     if (count === 0) throw new ServiceError("Fund account not found.");
     await audit(tx, actorId, active ? "ACCOUNT_ACTIVATED" : "ACCOUNT_DEACTIVATED", "FundAccount", accountId);
+  });
+}
+
+/**
+ * Deletes an account added by mistake. Only an account that has never been used (no receipt, not
+ * even a voided one, no expense, no transfer) can go; one with history can only be deactivated.
+ */
+export function deleteAccount(db: Db, actorId: string, accountId: string) {
+  return db.$transaction(async (tx) => {
+    const [account] = await tx.$queryRaw<{ name: string; type: string }[]>`
+      SELECT name, type::text AS type FROM "FundAccount" WHERE id = ${accountId} FOR UPDATE`;
+    if (!account) throw new ServiceError("Fund account not found; it may already be deleted.");
+    const [receipts, expenses, transfers] = await Promise.all([
+      tx.receipt.count({ where: { accountId } }),
+      tx.expense.count({ where: { accountId } }),
+      tx.transfer.count({ where: { OR: [{ fromAccountId: accountId }, { toAccountId: accountId }] } }),
+    ]);
+    if (receipts + expenses + transfers > 0) {
+      throw new ServiceError("This account has payments recorded, so it can't be deleted. Deactivate it instead.");
+    }
+    await tx.fundAccount.delete({ where: { id: accountId } });
+    await audit(tx, actorId, "ACCOUNT_DELETED", "FundAccount", accountId, { after: account });
   });
 }
 

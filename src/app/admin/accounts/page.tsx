@@ -1,6 +1,7 @@
 import { ActionForm, Field, Select, TextInput } from "@/components/action-form";
 import { formatTaka } from "@/lib/money";
-import { createAccountAction, setAccountActiveAction } from "@/server/actions/ledger";
+import { ConfirmDelete } from "@/components/confirm-delete";
+import { createAccountAction, deleteAccountAction, setAccountActiveAction } from "@/server/actions/ledger";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { accountCollections, totalCollected } from "@/server/services/ledger";
@@ -27,9 +28,17 @@ export default async function AccountsPage() {
                   <td className="p-2">{b.name}{b.active ? "" : " (inactive)"}</td>
                   <td className="p-2">{TYPES.find((t) => t.value === b.type)?.label}</td>
                   <td className="p-2 text-right tabular-nums">{formatTaka(b.collected.toFixed(2))}</td>
-                  <td className="p-2 text-right">
-                    <ActionForm action={setAccountActiveAction} submit={b.active ? "Deactivate" : "Reactivate"} destructive={b.active}
-                      hidden={{ accountId: b.id, active: String(!b.active) }} />
+                  <td className="p-2">
+                    <div className="flex items-start justify-end gap-2">
+                      <ActionForm action={setAccountActiveAction} submit={b.active ? "Deactivate" : "Reactivate"} destructive={b.active}
+                        hidden={{ accountId: b.id, active: String(!b.active) }} />
+                      {!b.used && (
+                        <ConfirmDelete action={deleteAccountAction} id={b.id} title="Delete this account?" confirmLabel="Delete account">
+                          <span className="font-medium text-foreground">{b.name}</span> has no payments, so it can be removed
+                          completely. The audit log keeps a record of it.
+                        </ConfirmDelete>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -37,7 +46,7 @@ export default async function AccountsPage() {
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-muted-foreground">Shows how much donation money came in through each account (voided receipts ignored). Expenses are paid from the fund as a whole, so they are not taken from any account here.</p>
+        <p className="text-xs text-muted-foreground">Shows how much donation money came in through each account (voided receipts ignored). Expenses are paid from the fund as a whole, so they are not taken from any account here. An account with no payments can be deleted; one with payments can only be deactivated, so its history stays.</p>
         <ActionForm action={createAccountAction} submit="Add account">
           <Field label="New account name"><TextInput name="name" placeholder="e.g. bKash (Rahim)" className="w-48" /></Field>
           <Field label="Type"><Select name="type" options={TYPES} /></Field>

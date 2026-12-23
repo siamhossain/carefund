@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { accountCollections, createAccount, deleteExpense, recordExpense, setAccountActive, totalCollected } from "@/server/services/ledger";
+import { accountCollections, createAccount, deleteAccount, deleteExpense, recordExpense, setAccountActive, totalCollected } from "@/server/services/ledger";
 
 import { makeUser, resetDb, testDb } from "./helpers/db";
 
@@ -72,5 +72,23 @@ describe("accounts", () => {
     expect((await collected()).bKash).toBe("5000.00");
     await setAccountActive(testDb, admin.id, bkash.id, true);
     expect((await accountCollections(testDb)).find((a) => a.name === "bKash")).toMatchObject({ active: true });
+  });
+
+  it("can be deleted only while unused, and the deletion is audited", async () => {
+    const used = Object.fromEntries((await accountCollections(testDb)).map((a) => [a.name, a.used]));
+    expect(used).toEqual({ Bank: false, bKash: true });
+
+    await expect(deleteAccount(testDb, admin.id, bkash.id)).rejects.toThrow(/Deactivate it instead/);
+    await deleteAccount(testDb, admin.id, bank.id);
+    expect(await collected()).toEqual({ bKash: "5000.00" });
+    expect(await testDb.auditLog.findFirst({ where: { action: "ACCOUNT_DELETED", entityId: bank.id } })).toMatchObject({
+      actorId: admin.id, after: { name: "Bank", type: "BANK" },
+    });
+    await expect(deleteAccount(testDb, admin.id, bank.id)).rejects.toThrow(/not found/);
+  });
+
+  it("a voided receipt still counts as use", async () => {
+    await receipt(bank.id, "10.00", true);
+    await expect(deleteAccount(testDb, admin.id, bank.id)).rejects.toThrow(/Deactivate it instead/);
   });
 });

@@ -2,7 +2,7 @@
 
 import { accountActiveSchema, accountSchema, expenseSchema, idSchema } from "@/lib/validation/ledger";
 import { db } from "@/server/db";
-import { createAccount, deleteExpense, recordExpense, setAccountActive } from "@/server/services/ledger";
+import { createAccount, deleteAccount, deleteExpense, recordExpense, setAccountActive } from "@/server/services/ledger";
 
 import { type ActionState, adminAction } from "./shared";
 
@@ -13,6 +13,9 @@ export async function createAccountAction(_: ActionState, f: FormData) {
 }
 export async function setAccountActiveAction(_: ActionState, f: FormData) {
   return adminAction(accountActiveSchema, f, (actor, i) => setAccountActive(db, actor, i.accountId, i.active), "Updated.", paths);
+}
+export async function deleteAccountAction(_: ActionState, f: FormData) {
+  return adminAction(idSchema, f, (actor, i) => deleteAccount(db, actor, i.id), "Account deleted.", paths);
 }
 export async function recordExpenseAction(_: ActionState, f: FormData) {
   return adminAction(expenseSchema, f, (actor, i) => recordExpense(db, actor, i), "Expense recorded.", paths);
