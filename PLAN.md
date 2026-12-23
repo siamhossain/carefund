@@ -97,7 +97,7 @@ one commit per feature, all pushed to `origin main` (github.com/siamhossain/care
 | ccae95f | Admin dashboard reorganised: monthly cash flow on top (collected / still to collect / expenses / in hand), "since the start" collection + expenses, % ring; repeats removed |
 | 6b23152 | Same balance cards for donors: shared `FundSummaryCards` + `fundSummary` service; in/out bar removed |
 | 6aaa9ab | Donor side as a mobile app: one home (slim this-month line, tiles My payments / Donors / Fund history, fund cards); sub-screens with back button; no tabs |
-| (next) | Light "Clinic Calm" + dark "Soft Night" themes with switcher; "Due" → "Total donation" on payment history |
+| 76b9079 | Light "Clinic Calm" + dark "Soft Night" themes with switcher; "Due" → "Total donation" on payment history |
 
 Checks at last commit: typecheck, lint (0 problems), 142 tests, build — all green.
 

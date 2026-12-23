@@ -1,5 +1,6 @@
 import { DateInput } from "@/components/action-form";
 import { Button } from "@/components/ui/button";
+import { CsvLink } from "@/components/ui-kit";
 import { formatTaka } from "@/lib/money";
 import { currentPeriod, todayInDhaka } from "@/lib/period";
 import { dayStringSchema } from "@/lib/validation/receipts";
@@ -59,9 +60,9 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
 function Breakdown({ title, rows, csv }: { title: string; rows: [string, { toFixed(n: number): string }][]; csv: string }) {
   return (
     <section className="grid content-start gap-2">
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="font-semibold">{title}</h2>
-        <a href={csv} className="text-sm font-medium text-teal-300 hover:text-teal-200">Download CSV</a>
+        <CsvLink href={csv} />
       </div>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing in this range.</p>

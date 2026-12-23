@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ActionForm, TextInput } from "@/components/action-form";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import { CsvLink } from "@/components/ui-kit";
 import { formatTaka } from "@/lib/money";
 import { currentPeriod, formatPeriod, periodLabel } from "@/lib/period";
 import { periodSchema } from "@/lib/validation/receipts";
@@ -33,7 +34,7 @@ export default async function MonthPage({ searchParams }: PageProps<"/admin/mont
             <TextInput name="period" type="month" defaultValue={value} aria-label="Month" />
             <Button type="submit" size="sm" variant="outline">Show</Button>
           </form>
-          <a href={`/api/export/month?period=${value}`} className="text-sm font-medium text-teal-300 hover:text-teal-200">Download CSV</a>
+          <CsvLink href={`/api/export/month?period=${value}`} />
         </div>
       </div>
 
@@ -49,7 +50,7 @@ export default async function MonthPage({ searchParams }: PageProps<"/admin/mont
       ) : (
         <ul className="glass divide-y divide-ink/10 overflow-hidden">
           {rows.map((r) => (
-            <li key={r.contributionId} className="flex flex-wrap items-start justify-between gap-3 p-3 text-sm">
+            <li key={r.contributionId} className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
               <div>
                 <Link href={`/admin/users/${r.userId}`} className="font-medium hover:text-teal-300 hover:underline">{r.donor}{r.donorStatus !== "ACTIVE" ? " (inactive)" : ""}</Link>
                 <div className="tabular-nums text-muted-foreground">
@@ -58,7 +59,7 @@ export default async function MonthPage({ searchParams }: PageProps<"/admin/mont
                 </div>
                 {r.overrideReason && <div className="text-muted-foreground">Adjusted: {r.overrideReason}</div>}
               </div>
-              <div className="flex flex-wrap items-start gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <StatusBadge status={r.status} />
                 <ActionForm action={overrideExpectedAction} submit="Change amount" hidden={{ contributionId: r.contributionId }}>
                   <TextInput name="amount" defaultValue={r.expected.toFixed(2)} inputMode="decimal" aria-label="New amount" className="w-24" />

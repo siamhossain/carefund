@@ -1,4 +1,8 @@
-import type { LucideIcon } from "lucide-react";
+import { Download, type LucideIcon } from "lucide-react";
+
+import { cn } from "cn";
+
+import { buttonVariants } from "@/components/ui/button";
 
 /** Page title with optional gradient eyebrow and right-side actions. */
 export function PageHeader({ eyebrow, title, description, children }: {
@@ -97,5 +101,14 @@ export function ProgressBar({ value }: { value: number }) {
     <div className="h-2 w-full overflow-hidden rounded-full bg-ink/10">
       <div className="h-full rounded-full bg-gradient-to-r from-teal-400 to-sky-400" style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }} />
     </div>
+  );
+}
+
+/** "Download CSV" as an outline button, so it lines up with the inputs and buttons beside it. */
+export function CsvLink({ href, label = "Download CSV" }: { href: string; label?: string }) {
+  return (
+    <a href={href} download className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+      <Download /> {label}
+    </a>
   );
 }
