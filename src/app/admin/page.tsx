@@ -45,7 +45,7 @@ export default async function AdminDashboard() {
     fundSummary(db),
     collectedByType(db, period),
     db.donationConfirmation.findMany({
-      where: { status: "PENDING" }, orderBy: { submittedAt: "asc" }, take: 5,
+      where: { status: "PENDING" }, orderBy: { submittedAt: "desc" }, take: 5,
       select: { id: true, period: true, submittedAt: true, user: { select: { name: true } } },
     }),
     db.user.findMany({
