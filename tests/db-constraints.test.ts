@@ -151,11 +151,13 @@ describe("contributions", () => {
 });
 
 describe("expenses, transfers and audit log", () => {
-  it("expenses cannot be deleted", async () => {
+  it("expenses can be deleted but never edited", async () => {
     const e = await testDb.expense.create({
       data: { accountId, amount: "10.00", date: DEC_2026, description: "x", category: "Medicine", recordedById: admin.id },
     });
-    await expect(testDb.expense.delete({ where: { id: e.id } })).rejects.toThrow(/cannot be deleted/);
+    await expect(testDb.expense.update({ where: { id: e.id }, data: { amount: "20.00" } })).rejects.toThrow(/cannot be changed/);
+    await testDb.expense.delete({ where: { id: e.id } });
+    expect(await testDb.expense.count()).toBe(0);
   });
 
   it("transfers must move between different accounts", async () => {

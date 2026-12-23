@@ -1,4 +1,5 @@
-import { Download, type LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, type LucideIcon } from "lucide-react";
+import Link from "next/link";
 
 import { cn } from "cn";
 
@@ -110,5 +111,28 @@ export function CsvLink({ href, label = "Download CSV" }: { href: string; label?
     <a href={href} download className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
       <Download /> {label}
     </a>
+  );
+}
+
+/** Reads `?page=` (1-based) and clamps it to the pages that exist. */
+export function pageFrom(q: Record<string, string | string[] | undefined>, total: number, perPage: number) {
+  const pages = Math.max(1, Math.ceil(total / perPage));
+  const n = Number(typeof q.page === "string" ? q.page : 1);
+  const page = Number.isInteger(n) ? Math.min(Math.max(n, 1), pages) : 1;
+  return { page, pages, skip: (page - 1) * perPage };
+}
+
+/** Previous / Next links with "Page X of Y"; hidden when everything fits on one page. */
+export function Pagination({ base, page, pages }: { base: string; page: number; pages: number }) {
+  if (pages <= 1) return null;
+  const href = (p: number) => (p === 1 ? base : `${base}?page=${p}`);
+  const btn = cn(buttonVariants({ variant: "outline", size: "sm" }));
+  const off = `${btn} pointer-events-none opacity-40`;
+  return (
+    <nav aria-label="Pages" className="flex items-center justify-between gap-3 text-sm">
+      {page > 1 ? <Link href={href(page - 1)} className={btn}><ChevronLeft /> Previous</Link> : <span aria-hidden className={off}><ChevronLeft /> Previous</span>}
+      <span className="text-muted-foreground tabular-nums">Page {page} of {pages}</span>
+      {page < pages ? <Link href={href(page + 1)} className={btn}>Next <ChevronRight /></Link> : <span aria-hidden className={off}>Next <ChevronRight /></span>}
+    </nav>
   );
 }

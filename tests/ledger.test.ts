@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { accountCollections, createAccount, recordExpense, setAccountActive, totalCollected, voidExpense } from "@/server/services/ledger";
+import { accountCollections, createAccount, deleteExpense, recordExpense, setAccountActive, totalCollected } from "@/server/services/ledger";
 
 import { makeUser, resetDb, testDb } from "./helpers/db";
 
@@ -51,12 +51,13 @@ describe("expenses", () => {
     expect(e.accountId).toBeNull();
   });
 
-  it("can be voided once, and are audited", async () => {
+  it("can be deleted once, and the audit log keeps what was deleted", async () => {
     const e = await expense("100.00");
-    await voidExpense(testDb, admin.id, e.id, "Duplicate");
-    await expect(voidExpense(testDb, admin.id, e.id, "again")).rejects.toThrow(/already voided/);
-    const actions = (await testDb.auditLog.findMany({ select: { action: true } })).map((a) => a.action);
-    expect(actions).toEqual(expect.arrayContaining(["EXPENSE_RECORDED", "EXPENSE_VOIDED"]));
+    await deleteExpense(testDb, admin.id, e.id);
+    expect(await testDb.expense.count()).toBe(0);
+    await expect(deleteExpense(testDb, admin.id, e.id)).rejects.toThrow(/not found/);
+    const log = await testDb.auditLog.findFirst({ where: { action: "EXPENSE_DELETED" } });
+    expect(log).toMatchObject({ entityId: e.id, after: expect.objectContaining({ amount: "100.00", description: "Medicine" }) });
   });
 });
 

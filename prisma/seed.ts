@@ -172,22 +172,12 @@ async function main() {
   });
   await db.donationConfirmation.create({ data: { userId: id("nusrat"), period: THIS_MONTH, submittedAt: dayIn(THIS_MONTH, 3) } });
 
-  // ── Expenses and transfers ──
+  // ── Expenses (paid from the fund as a whole; accounts only track collections) ──
   await db.expense.create({
-    data: { accountId: bkash.id, amount: "3500.00", date: dayIn(LAST_MONTH, 10), description: "Medicine for patient A (fictional)", category: "Medicine", recordedById: admin },
-  });
-  const dup = await db.expense.create({
-    data: { accountId: bkash.id, amount: "3500.00", date: dayIn(LAST_MONTH, 10), description: "Medicine for patient A (fictional)", category: "Medicine", recordedById: admin },
-  });
-  await db.expense.update({
-    where: { id: dup.id },
-    data: { voidedAt: dayIn(LAST_MONTH, 11), voidedById: admin, voidReason: "Duplicate entry" },
+    data: { amount: "3500.00", date: dayIn(LAST_MONTH, 10), description: "Medicine for patient A (fictional)", category: "Medicine", recordedById: admin },
   });
   await db.expense.create({
-    data: { accountId: bank.id, amount: "1000.00", date: dayIn(THIS_MONTH, 4), description: "Diagnostic test for patient B (fictional)", category: "Diagnostics", reference: "INV-FAKE-17", recordedById: admin },
-  });
-  await db.transfer.create({
-    data: { fromAccountId: bkash.id, toAccountId: bank.id, amount: "2000.00", date: dayIn(LAST_MONTH, 20), note: "Move surplus to savings", recordedById: admin },
+    data: { amount: "1000.00", date: dayIn(THIS_MONTH, 4), description: "Diagnostic test for patient B (fictional)", category: "Diagnostics", reference: "INV-FAKE-17", recordedById: admin },
   });
 
   await db.auditLog.create({

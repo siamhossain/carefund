@@ -68,12 +68,17 @@ export function recordExpense(db: Db, actorId: string, input: ExpenseInput) {
   });
 }
 
-export function voidExpense(db: Db, actorId: string, id: string, reason: string) {
+/** A wrong expense is deleted (and re-entered if needed); the audit log keeps what it was. */
+export function deleteExpense(db: Db, actorId: string, id: string) {
   return db.$transaction(async (tx) => {
-    const { count } = await tx.expense.updateMany({
-      where: { id, voidedAt: null }, data: { voidedAt: new Date(), voidedById: actorId, voidReason: reason },
+    const expense = await tx.expense.findUnique({ where: { id } });
+    if (!expense) throw new ServiceError("Expense not found; it may already be deleted.");
+    await tx.expense.delete({ where: { id } });
+    await audit(tx, actorId, "EXPENSE_DELETED", "Expense", id, {
+      after: {
+        amount: expense.amount.toFixed(2), date: expense.date.toISOString().slice(0, 10),
+        category: expense.category, description: expense.description, reference: expense.reference,
+      },
     });
-    if (count === 0) throw new ServiceError("Expense not found or already voided.");
-    await audit(tx, actorId, "EXPENSE_VOIDED", "Expense", id, { reason });
   });
 }

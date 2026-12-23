@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { amountSchema, reasonSchema } from "./users";
+import { amountSchema } from "./users";
 
 const id = (what: string) => z.string().min(1, `Choose ${what}`);
 const optionalText = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
@@ -29,5 +29,5 @@ export const expenseSchema = z.object({
   reference: optionalText(100),
 });
 
-export const voidSchema = z.object({ id: id("a row"), reason: reasonSchema });
+export const idSchema = z.object({ id: id("a row") });
 
