@@ -1,15 +1,17 @@
-import { Activity, ArrowUpRight, BadgeCheck, CalendarRange, ChartColumn, HandCoins, Landmark, UserPlus, Wallet } from "lucide-react";
+import { Activity, ArrowUpRight, BadgeCheck, Banknote, CalendarRange, ChartColumn, HandCoins, Landmark, Smartphone, UserPlus, Wallet } from "lucide-react";
 import Link from "next/link";
 
 import { ActionButton } from "@/components/action-button";
 import { FundSummaryCards } from "@/components/fund-summary";
 import { Panel, PageHeader } from "@/components/ui-kit";
 import { formatDateTime } from "@/lib/date";
+import { formatTaka } from "@/lib/money";
 import { currentPeriod, periodLabel } from "@/lib/period";
 import { generateMonthAction } from "@/server/actions/contributions";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { generateMonth } from "@/server/services/contributions";
+import { collectedByType } from "@/server/services/ledger";
 import { fundSummary } from "@/server/services/reports";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
@@ -22,6 +24,13 @@ function greeting() {
   return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 }
 
+const ACCOUNT_TYPES = {
+  BKASH: { label: "bKash", icon: Smartphone, tone: "text-rose-300 bg-rose-400/12 ring-rose-300/30" },
+  BANK: { label: "Bank", icon: Landmark, tone: "text-blue-300 bg-blue-400/12 ring-blue-300/30" },
+  CASH: { label: "Cash", icon: Banknote, tone: "text-green-300 bg-green-400/12 ring-green-300/30" },
+  OTHER: { label: "Other", icon: Wallet, tone: "text-sky-300 bg-sky-400/12 ring-sky-300/30" },
+} as const;
+
 const ACTION_TONE: Record<string, string> = {
   CONFIRMATION_VERIFIED: "bg-green-400", RECEIPT_RECORDED: "bg-green-400", DONATION_CONFIRMED: "bg-sky-400",
   EXPENSE_RECORDED: "bg-blue-400", TRANSFER_RECORDED: "bg-blue-400", USER_APPROVED: "bg-teal-300",
@@ -32,8 +41,9 @@ export default async function AdminDashboard() {
   const period = currentPeriod();
   await generateMonth(db, { period, actorId: user.id }); // auto-generate; idempotent
 
-  const [summary, confirmations, registrations, activeDonors, activity] = await Promise.all([
+  const [summary, byType, confirmations, registrations, activeDonors, activity] = await Promise.all([
     fundSummary(db),
+    collectedByType(db, period),
     db.donationConfirmation.findMany({
       where: { status: "PENDING" }, orderBy: { submittedAt: "asc" }, take: 5,
       select: { id: true, period: true, submittedAt: true, user: { select: { name: true } } },
@@ -61,6 +71,29 @@ export default async function AdminDashboard() {
         reportHref={`/admin/reports?from=${summary.range.from}&to=${summary.range.to}`}
         accountsHref="/admin/accounts"
       />
+
+      {/* Where the money came in */}
+      <Panel
+        className="mt-4"
+        title="Collected by account"
+        action={<Link href="/admin/accounts" className="text-xs text-muted-foreground hover:text-teal-300">Accounts →</Link>}
+      >
+        <div className={`grid gap-3 sm:gap-4 ${byType.length > 3 ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+          {byType.map((c) => {
+            const { label, icon: Icon, tone } = ACCOUNT_TYPES[c.type];
+            return (
+              <div key={c.type} className="flex items-center gap-3 rounded-xl bg-ink/[0.03] p-3 sm:p-4">
+                <span className={`grid size-10 shrink-0 place-items-center rounded-xl ring-1 ${tone}`}><Icon className="size-5" /></span>
+                <div className="min-w-0">
+                  <div className="text-xs text-muted-foreground">{label}</div>
+                  <div className="font-display mt-0.5 truncate text-xl font-semibold tabular-nums">{formatTaka(c.total.toFixed(2))}</div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">{formatTaka(c.month.toFixed(2))} in {periodLabel(period)}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Panel>
 
       {/* Attention + activity */}
       <div className="mt-4 grid gap-4 lg:grid-cols-2">

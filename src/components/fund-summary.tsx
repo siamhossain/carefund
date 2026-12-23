@@ -64,7 +64,7 @@ export function FundSummaryCards({ summary: s, reportHref, accountsHref }: {
           </div>
           {accountsHref && (
             <Link href={accountsHref} className="relative mt-6 inline-flex items-center gap-1 text-xs text-white/80 hover:text-white">
-              Collected by account (bKash / bank) <ArrowUpRight className="size-3.5" />
+              Collected by account (bKash / bank / cash) <ArrowUpRight className="size-3.5" />
             </Link>
           )}
         </section>

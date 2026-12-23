@@ -5,7 +5,7 @@ import { ServiceError } from "./errors";
 type Tx = Prisma.TransactionClient;
 type Db = Pick<PrismaClient, "$transaction" | "$queryRaw">;
 
-export type AccountCollection = { id: string; name: string; type: "BANK" | "BKASH" | "OTHER"; active: boolean; collected: Prisma.Decimal };
+export type AccountCollection = { id: string; name: string; type: "BANK" | "BKASH" | "CASH" | "OTHER"; active: boolean; collected: Prisma.Decimal };
 
 /**
  * Fund accounts (bKash, bank…) only track WHERE donations came in: each account's figure is the
@@ -23,6 +23,32 @@ export async function accountCollections(db: Pick<PrismaClient, "$queryRaw"> | T
 
 export function totalCollected(accounts: AccountCollection[]) {
   return accounts.reduce((s, a) => s.plus(a.collected), new Prisma.Decimal(0));
+}
+
+export type CollectedByType = { type: AccountCollection["type"]; total: Prisma.Decimal; month: Prisma.Decimal };
+
+/**
+ * Money received per account type (bKash, bank, cash…): in total and in the given month, by the
+ * date it was received (Asia/Dhaka). Voided receipts are ignored. bKash, bank and cash are always
+ * listed; "other" only when it has money.
+ */
+export async function collectedByType(db: Pick<PrismaClient, "$queryRaw">, period: Date): Promise<CollectedByType[]> {
+  const from = new Date(period.getTime() - 6 * 3600_000); // Dhaka midnight on the 1st
+  const to = new Date(Date.UTC(period.getUTCFullYear(), period.getUTCMonth() + 1, 1) - 6 * 3600_000);
+  const rows = await db.$queryRaw<{ type: AccountCollection["type"]; total: Prisma.Decimal | string; month: Prisma.Decimal | string }[]>`
+    SELECT a.type::text AS type,
+      COALESCE(SUM(r.amount), 0) AS total,
+      COALESCE(SUM(r.amount) FILTER (WHERE r."receivedAt" >= ${from} AND r."receivedAt" < ${to}), 0) AS month
+    FROM "Receipt" r JOIN "FundAccount" a ON a.id = r."accountId"
+    WHERE r."voidedAt" IS NULL
+    GROUP BY a.type`;
+  const zero = new Prisma.Decimal(0);
+  return (["BKASH", "BANK", "CASH", "OTHER"] as const)
+    .map((type) => {
+      const r = rows.find((x) => x.type === type);
+      return { type, total: r ? new Prisma.Decimal(r.total) : zero, month: r ? new Prisma.Decimal(r.month) : zero };
+    })
+    .filter((x) => x.type !== "OTHER" || x.total.gt(0));
 }
 
 const audit = (tx: Tx, actorId: string, action: string, entityType: string, entityId: string, extra: { after?: object; reason?: string } = {}) =>

@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { donorMonths } from "@/server/services/contributions";
+import { collectedByType } from "@/server/services/ledger";
 import {
   applyCredit, rejectConfirmation, recordReceipt, type ReceiptInput, undoVerification, verifyConfirmation, voidReceipt,
 } from "@/server/services/receipts";
@@ -30,12 +31,35 @@ const month = async (period: Date) => (await donorMonths(testDb, DONOR)).find((m
 const confirm = () => testDb.donationConfirmation.create({ data: { userId: DONOR, period: DEC } });
 
 describe("payment channel", () => {
-  it("follows the account type: bKash account → BKASH, anything else → BANK", async () => {
+  it("follows the account type: bKash → BKASH, cash → CASH, anything else → BANK", async () => {
     const { receipt } = await recordReceipt(testDb, admin.id, DONOR, DEC, input("100.00"));
     expect(receipt.channel).toBe("BKASH");
     const bank = await testDb.fundAccount.create({ data: { name: "Bank", type: "BANK" } });
     const r2 = await recordReceipt(testDb, admin.id, DONOR, DEC, { ...input("100.00"), accountId: bank.id });
     expect(r2.receipt.channel).toBe("BANK");
+    const cash = await testDb.fundAccount.create({ data: { name: "Cash", type: "CASH" } });
+    const r3 = await recordReceipt(testDb, admin.id, DONOR, DEC, { ...input("100.00"), accountId: cash.id });
+    expect(r3.receipt.channel).toBe("CASH");
+  });
+});
+
+describe("collectedByType", () => {
+  it("sums live receipts per account type, in total and in the month (Dhaka dates)", async () => {
+    const bank = await testDb.fundAccount.create({ data: { name: "Bank", type: "BANK" } });
+    const cash = await testDb.fundAccount.create({ data: { name: "Cash", type: "CASH" } });
+    const at = (d: string) => new Date(`${d}T00:00:00+06:00`);
+    await recordReceipt(testDb, admin.id, DONOR, NOV, { ...input("300.00"), receivedAt: at("2026-11-30") });
+    await recordReceipt(testDb, admin.id, DONOR, DEC, { ...input("200.00"), receivedAt: at("2026-12-01") });
+    await recordReceipt(testDb, admin.id, DONOR, DEC, { ...input("400.00"), accountId: cash.id, receivedAt: at("2026-12-05") });
+    const { receipt } = await recordReceipt(testDb, admin.id, DONOR, DEC, { ...input("50.00"), accountId: bank.id, receivedAt: at("2026-12-06") });
+    await voidReceipt(testDb, admin.id, receipt.id, "wrong");
+
+    const rows = await collectedByType(testDb, DEC);
+    expect(rows.map((r) => [r.type, r.total.toFixed(2), r.month.toFixed(2)])).toEqual([
+      ["BKASH", "500.00", "200.00"],
+      ["BANK", "0.00", "0.00"],
+      ["CASH", "400.00", "400.00"],
+    ]);
   });
 });
 

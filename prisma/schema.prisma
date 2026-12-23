@@ -34,12 +34,14 @@ enum ConfirmationStatus {
 enum AccountType {
   BANK
   BKASH
+  CASH
   OTHER
 }
 
 enum PaymentChannel {
   BKASH
   BANK
+  CASH
 }
 
 // ─── Users + Better Auth tables ──────────────────────────────────────────────

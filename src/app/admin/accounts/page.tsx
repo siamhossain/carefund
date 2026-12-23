@@ -8,7 +8,7 @@ import { accountCollections, totalCollected } from "@/server/services/ledger";
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
 
-const TYPES = [{ value: "BKASH", label: "bKash" }, { value: "BANK", label: "Bank" }, { value: "OTHER", label: "Other (cash…)" }];
+const TYPES = [{ value: "BKASH", label: "bKash" }, { value: "BANK", label: "Bank" }, { value: "CASH", label: "Cash" }, { value: "OTHER", label: "Other" }];
 
 export default async function AccountsPage() {
   await requireAdmin();

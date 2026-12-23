@@ -45,11 +45,11 @@ async function contributionFor(tx: Tx, userId: string, period: Date) {
   return c.id;
 }
 
-/** The account must be active; the payment channel follows from its type (bKash account → bKash). */
+/** The account must be active; the payment channel follows from its type (bKash account → bKash, cash → cash). */
 async function channelFor(tx: Tx, accountId: string) {
   const a = await tx.fundAccount.findUnique({ where: { id: accountId }, select: { active: true, type: true } });
   if (!a?.active) throw new ServiceError("Choose an active fund account.");
-  return a.type === "BKASH" ? "BKASH" : "BANK";
+  return a.type === "BKASH" || a.type === "CASH" ? a.type : "BANK";
 }
 
 async function createReceipt(

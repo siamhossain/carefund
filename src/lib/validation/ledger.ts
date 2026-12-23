@@ -14,7 +14,7 @@ export const dateSchema = z
 
 export const accountSchema = z.object({
   name: z.string().trim().min(2, "Give the account a name").max(50),
-  type: z.enum(["BANK", "BKASH", "OTHER"], "Choose a type"),
+  type: z.enum(["BANK", "BKASH", "CASH", "OTHER"], "Choose a type"),
 });
 
 export const accountActiveSchema = z.object({ accountId: id("an account"), active: z.enum(["true", "false"]).transform((v) => v === "true") });

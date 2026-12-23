@@ -85,6 +85,7 @@ async function main() {
   // ── Fund accounts ──
   const bkash = await db.fundAccount.create({ data: { name: "bKash Main", type: "BKASH" } });
   const bank = await db.fundAccount.create({ data: { name: "Bank Savings", type: "BANK" } });
+  const cash = await db.fundAccount.create({ data: { name: "Cash", type: "CASH" } });
 
   // ── Monthly contributions: approval month → this month, active donors only ──
   const contributions = new Map<string, { id: string; expected: string }>(); // key: email|yyyy-mm
@@ -133,7 +134,7 @@ async function main() {
   // Two months ago: everyone due paid in full.
   await paid("rafiq", TWO_AGO, "1000.00", "1000.00");
   await paid("nusrat", TWO_AGO, "1500.00", "1500.00", { accountId: bank.id, channel: "BANK", reference: "BANK-FAKE-0001" });
-  await paid("tanvir", TWO_AGO, "500.00", "500.00");
+  await paid("tanvir", TWO_AGO, "500.00", "500.00", { accountId: cash.id, channel: "CASH", reference: null });
 
   // Last month: Rafiq overpaid (200 stays as unallocated credit), Nusrat partial,
   // Tanvir paid his overridden 250, Farzana unpaid.
