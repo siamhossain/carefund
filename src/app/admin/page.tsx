@@ -79,7 +79,7 @@ export default async function AdminDashboard() {
             <ul className="grid gap-2">
               {confirmations.map((c) => (
                 <li key={c.id}>
-                  <Link href="/admin/confirmations" className="flex items-center gap-3 rounded-xl bg-white/[0.03] p-3 transition hover:bg-white/[0.07]">
+                  <Link href="/admin/confirmations" className="flex items-center gap-3 rounded-xl bg-ink/[0.03] p-3 transition hover:bg-ink/[0.07]">
                     <BadgeCheck className="size-5 text-teal-300" />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium">{c.user.name}</div>
@@ -91,7 +91,7 @@ export default async function AdminDashboard() {
               ))}
               {registrations.map((r) => (
                 <li key={r.id}>
-                  <Link href="/admin/users" className="flex items-center gap-3 rounded-xl bg-white/[0.03] p-3 transition hover:bg-white/[0.07]">
+                  <Link href="/admin/users" className="flex items-center gap-3 rounded-xl bg-ink/[0.03] p-3 transition hover:bg-ink/[0.07]">
                     <UserPlus className="size-5 text-sky-300" />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium">{r.name}</div>
@@ -106,10 +106,10 @@ export default async function AdminDashboard() {
         </Panel>
 
         <Panel title="Recent activity" action={<Activity className="size-4 text-muted-foreground" />}>
-          <ol className="relative grid gap-4 border-l border-white/10 pl-5">
+          <ol className="relative grid gap-4 border-l border-ink/10 pl-5">
             {activity.map((a) => (
               <li key={a.id} className="relative">
-                <span className={`absolute top-1.5 -left-[25px] size-2.5 rounded-full ring-4 ring-background ${ACTION_TONE[a.action] ?? "bg-white/40"}`} />
+                <span className={`absolute top-1.5 -left-[25px] size-2.5 rounded-full ring-4 ring-background ${ACTION_TONE[a.action] ?? "bg-ink/40"}`} />
                 <div className="text-sm capitalize">{a.action.toLowerCase().replaceAll("_", " ")}{a.reason ? <span className="text-muted-foreground normal-case"> · {a.reason}</span> : null}</div>
                 <div className="text-xs text-muted-foreground">{a.actor?.name ?? "System"} · {when(a.createdAt)}</div>
               </li>
@@ -126,7 +126,7 @@ export default async function AdminDashboard() {
           { href: "/admin/expenses", label: "Record an expense", icon: Wallet },
           { href: "/admin/reports", label: "Reports & CSV", icon: ChartColumn },
         ].map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} className="glass group flex items-center gap-3 p-4 transition hover:bg-white/[0.08]">
+          <Link key={href} href={href} className="glass group flex items-center gap-3 p-4 transition hover:bg-ink/[0.08]">
             <Icon className="size-5 text-teal-300 transition group-hover:text-teal-200" />
             <span className="text-sm font-medium">{label}</span>
             <ArrowUpRight className="ml-auto size-4 text-muted-foreground" />

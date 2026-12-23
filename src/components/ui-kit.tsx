@@ -74,12 +74,12 @@ export function ProgressRing({ value, size = 148, label, sublabel }: { value: nu
       <svg width={size} height={size} className="-rotate-90" aria-hidden>
         <defs>
           <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#5EEAD4" />
-            <stop offset="55%" stopColor="#38BDF8" />
-            <stop offset="100%" stopColor="#3B82F6" />
+            <stop offset="0%" style={{ stopColor: "var(--chart-4)" }} />
+            <stop offset="55%" style={{ stopColor: "var(--primary)" }} />
+            <stop offset="100%" style={{ stopColor: "var(--chart-2)" }} />
           </linearGradient>
         </defs>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="oklch(1 0 0 / 8%)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: "var(--muted)" }} strokeWidth={stroke} />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="url(#ring)" strokeWidth={stroke}
           strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v)} />
       </svg>
@@ -94,7 +94,7 @@ export function ProgressRing({ value, size = 148, label, sublabel }: { value: nu
 /** Thin horizontal gradient bar (0–1). */
 export function ProgressBar({ value }: { value: number }) {
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+    <div className="h-2 w-full overflow-hidden rounded-full bg-ink/10">
       <div className="h-full rounded-full bg-gradient-to-r from-teal-400 to-sky-400" style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }} />
     </div>
   );

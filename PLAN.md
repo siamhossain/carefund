@@ -95,21 +95,32 @@ one commit per feature, all pushed to `origin main` (github.com/siamhossain/care
 | 214ac6f | Donor Fund card shows this month's raised/spent; tab "My giving" → "Dashboard" |
 | b09c81a | Admin can delete deactivated/rejected donors (erases money history) + styled confirm dialog |
 | ccae95f | Admin dashboard reorganised: monthly cash flow on top (collected / still to collect / expenses / in hand), "since the start" collection + expenses, % ring; repeats removed |
+| 6b23152 | Same balance cards for donors: shared `FundSummaryCards` + `fundSummary` service; in/out bar removed |
+| 6aaa9ab | Donor side as a mobile app: one home (slim this-month line, tiles My payments / Donors / Fund history, fund cards); sub-screens with back button; no tabs |
+| (next) | Light "Clinic Calm" + dark "Soft Night" themes with switcher; "Due" → "Total donation" on payment history |
 
-Checks at last commit: typecheck, lint (0 problems), 141 tests, build — all green.
+Checks at last commit: typecheck, lint (0 problems), 142 tests, build — all green.
 
 ### Design system (current)
-- Single dark theme "Deep Ocean" in `src/app/globals.css`: bg `#071A1F`, card `#0E252C`,
-  border `#1F3E47`, text `#E2F0F2`, muted `#94AEB5`, accent teal `#2DD4BF`, second sky `#7DD3FC`.
-- Gradient `bg-brand` = `#0E7490 → #0369A1 → #1D4ED8` (white text passes WCAG AA) — only on hero
-  cards, primary buttons, logo. Utilities: `glass`, `glow`, `gradient-text`, `font-display`.
-- Status colours are semantic only: paid = green-400, pending/partial = amber, unpaid = rose.
+- Two themes in `src/app/globals.css`. Light **Clinic Calm** is `:root` (bg `#F4F8F8`, card white,
+  border `#DCE7E7`, text `#10302F`, muted `#536B6A`, primary teal `#0F766E`); `.dark` on `<html>` is
+  **Soft Night** (bg `#0F1720`, card `#17212C`, border `#2A3746`, text `#E6EDF3`, primary `#5EC4B6`).
+- Switcher `src/components/theme-toggle.tsx` (donor header, admin sidebar, auth pages); choice in
+  localStorage `carefund-theme`, applied before paint by the inline script in `app/layout.tsx`;
+  no saved choice → follows the device setting.
+- Light theme remaps pale Tailwind shades (teal/green/rose/amber/sky/blue 200–300) to deeper ones
+  so existing `text-teal-300` etc. stay readable; `.dark` restores Tailwind's values.
+  Faint overlays use the theme-aware `ink` colour (`bg-ink/5`, `divide-ink/10`), never `white/…`.
+- `bg-brand` = `var(--brand)` (teal gradient; white text) on hero cards, primary buttons, logo.
+  `glass` is now a plain card (card bg + border + soft shadow); `gradient-text` = primary colour.
+- Status colours are semantic only: paid = green, pending/partial = amber, unpaid = rose.
 - Fonts: Sora (headings), Plus Jakarta Sans (body), Hind Siliguri (Bangla).
 - Shared UI: `src/components/ui-kit.tsx` (PageHeader, StatTile, Panel, ProgressRing, ProgressBar,
-  IconBadge tones teal/sky/blue/green), `month-range-filter.tsx` (from/to month + presets),
+  IconBadge tones teal/sky/blue/green), `fund-summary.tsx` (dashboard balance cards, admin + donor),
+  `screen-header.tsx` (donor sub-screen title + back), `month-range-filter.tsx`,
   `action-form.tsx` (ActionForm, Field, TextInput, Select, DateInput, ReceiptFields).
-- Admin nav: `src/components/admin-nav.tsx` (sidebar). Donor nav: `donor-nav.tsx`
-  (header tabs + phone bottom bar rendered OUTSIDE the blurred header).
+- Admin nav: `src/components/admin-nav.tsx` (sidebar). Donor side has no tabs: `/donor` home links
+  to every screen.
 
 ### Features added after the plan
 - **Admin donor history** (`/admin/users/[id]`): profile, due/paid/outstanding/credit, months

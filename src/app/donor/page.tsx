@@ -47,7 +47,7 @@ export default async function DonorHome() {
       <nav aria-label="Donor menu" className="mt-4 grid grid-cols-3 gap-3">
         {shortcuts.map(({ href, label, hint, icon: Icon, tone }) => (
           <Link key={href} href={href}
-            className="glass group flex flex-col items-center gap-2 p-3 text-center transition hover:bg-white/[0.08] active:scale-95 sm:flex-row sm:p-4 sm:text-left">
+            className="glass group flex flex-col items-center gap-2 p-3 text-center transition hover:bg-ink/[0.08] active:scale-95 sm:flex-row sm:p-4 sm:text-left">
             <span className={`grid size-11 shrink-0 place-items-center rounded-2xl ring-1 ${tone}`}><Icon className="size-5" /></span>
             <span className="min-w-0 sm:flex-1">
               <span className="block text-sm font-medium">{label}</span>

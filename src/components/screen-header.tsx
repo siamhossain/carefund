@@ -8,7 +8,7 @@ export function ScreenHeader({ title, subtitle, back = "/donor", children }: {
   return (
     <div className="mb-5 flex items-center gap-3">
       <Link href={back} aria-label="Back"
-        className="glass grid size-10 shrink-0 place-items-center rounded-full! transition hover:bg-white/[0.08] active:scale-95">
+        className="glass grid size-10 shrink-0 place-items-center rounded-full! transition hover:bg-ink/[0.08] active:scale-95">
         <ChevronLeft className="size-5" />
       </Link>
       <div className="min-w-0 flex-1">

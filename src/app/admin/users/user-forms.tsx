@@ -122,7 +122,7 @@ export function DeleteForm({ userId, name, receipts, confirmations }: {
                 <p className="mt-2 text-rose-100/90">Fund totals and reports will go down by what they paid.</p>
               </div>
             ) : (
-              <p className="mt-4 rounded-xl bg-white/5 p-3 text-sm text-muted-foreground ring-1 ring-white/10">
+              <p className="mt-4 rounded-xl bg-ink/5 p-3 text-sm text-muted-foreground ring-1 ring-ink/10">
                 They have no payment history, so fund totals will not change.
               </p>
             )}

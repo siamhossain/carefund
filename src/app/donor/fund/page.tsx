@@ -47,7 +47,7 @@ export default async function FundPage({ searchParams }: PageProps<"/donor/fund"
         ) : (
           <ul className="grid gap-2">
             {fund.months.map((m) => (
-              <li key={m.period.toISOString()} className="grid gap-3 rounded-xl bg-white/[0.03] p-3 sm:grid-cols-[9rem_1fr_8rem] sm:items-center">
+              <li key={m.period.toISOString()} className="grid gap-3 rounded-xl bg-ink/[0.03] p-3 sm:grid-cols-[9rem_1fr_8rem] sm:items-center">
                 <div>
                   <div className="text-sm font-medium">{periodLabel(m.period)}</div>
                   <div className={`text-xs tabular-nums ${m.net.isNeg() ? "text-rose-300" : "text-green-300"}`}>{signed(m.net)}</div>
@@ -71,7 +71,7 @@ export default async function FundPage({ searchParams }: PageProps<"/donor/fund"
         {fund.expenses.length === 0 ? (
           <p className="text-sm text-muted-foreground">No expenses in this range.</p>
         ) : (
-          <ul className="divide-y divide-white/5">
+          <ul className="divide-y divide-ink/5">
             {fund.expenses.map((e) => (
               <li key={e.id} className="flex items-start justify-between gap-4 py-2.5 text-sm">
                 <div className="flex min-w-0 items-start gap-3">
@@ -96,7 +96,7 @@ function Bar({ label, value, peak, className }: { label: string; value: Prisma.D
   return (
     <div className="grid grid-cols-[3.5rem_1fr_6.5rem] items-center gap-2">
       <span className="text-muted-foreground">{label}</span>
-      <div className="h-2 overflow-hidden rounded-full bg-white/10">
+      <div className="h-2 overflow-hidden rounded-full bg-ink/10">
         <div className={`h-full rounded-full bg-gradient-to-r ${className}`} style={{ width: `${width}%` }} />
       </div>
       <span className="text-right tabular-nums">{t(value)}</span>

@@ -32,10 +32,10 @@ export function AdminNav({ counts }: { counts: { confirmations: number; users: n
             className={`group flex shrink-0 items-center gap-3 rounded-xl px-3 py-2 text-sm transition ${
               active
                 ? "bg-gradient-to-r from-teal-400/15 to-teal-500/10 text-foreground ring-1 ring-teal-300/25 shadow-[0_0_24px_-6px] shadow-teal-400/50"
-                : "text-muted-foreground hover:bg-white/5 hover:text-foreground"
+                : "text-muted-foreground hover:bg-ink/5 hover:text-foreground"
             }`}
           >
-            <span className={`grid size-7 place-items-center rounded-lg ${active ? "bg-brand glow text-white" : "bg-white/5"}`}>
+            <span className={`grid size-7 place-items-center rounded-lg ${active ? "bg-brand glow text-white" : "bg-ink/5"}`}>
               <Icon className="size-4" />
             </span>
             <span className="whitespace-nowrap">{label}</span>

@@ -32,7 +32,7 @@ export default async function ConfirmationsPage() {
       {pending.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing waiting.</p>
       ) : (
-        <ul className="glass divide-y divide-white/10 overflow-hidden">
+        <ul className="glass divide-y divide-ink/10 overflow-hidden">
           {await Promise.all(pending.map(async (c) => {
             const month = (await donorMonths(db, c.user.id)).find((m) => m.period.getTime() === c.period.getTime());
             const owed = month ? month.expected.minus(month.paid) : null;

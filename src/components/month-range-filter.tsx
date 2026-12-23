@@ -58,7 +58,7 @@ export function MonthRangeFilter({ base, range, className = "" }: { base: string
               key={p.label}
               href={p.href}
               className={`rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition ${
-                p.href === current ? "bg-teal-400/15 text-teal-200 ring-teal-300/40" : "text-muted-foreground ring-white/10 hover:text-foreground hover:ring-white/20"
+                p.href === current ? "bg-teal-400/15 text-teal-200 ring-teal-300/40" : "text-muted-foreground ring-ink/10 hover:text-foreground hover:ring-ink/20"
               }`}
             >
               {p.label}

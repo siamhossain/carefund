@@ -34,7 +34,7 @@ export default async function DonorsPage({ searchParams }: PageProps<"/donor/don
     <>
       <ScreenHeader title="Donors" subtitle={`Who has paid in ${periodLabel(period)} · view only`} />
       <div className="glass mb-4 flex items-center justify-between gap-1 p-1.5">
-          <Link href={href(addMonths(period, -1))} aria-label="Previous month" className="grid size-9 place-items-center rounded-lg ring-1 ring-white/10 hover:bg-white/5">
+          <Link href={href(addMonths(period, -1))} aria-label="Previous month" className="grid size-9 place-items-center rounded-lg ring-1 ring-ink/10 hover:bg-ink/5">
             <ChevronLeft className="size-4" />
           </Link>
           <form action="/donor/donors" className="flex min-w-0 items-center gap-1">
@@ -42,7 +42,7 @@ export default async function DonorsPage({ searchParams }: PageProps<"/donor/don
             <Button type="submit" size="sm" variant="outline">Go</Button>
           </form>
           {period < now ? (
-            <Link href={href(addMonths(period, 1))} aria-label="Next month" className="grid size-9 place-items-center rounded-lg ring-1 ring-white/10 hover:bg-white/5">
+            <Link href={href(addMonths(period, 1))} aria-label="Next month" className="grid size-9 place-items-center rounded-lg ring-1 ring-ink/10 hover:bg-ink/5">
               <ChevronRight className="size-4" />
             </Link>
           ) : <span className="size-9" />}
@@ -74,9 +74,9 @@ export default async function DonorsPage({ searchParams }: PageProps<"/donor/don
                 <li key={r.contributionId}>
                   <Link
                     href={`/donor/donors/${r.userId}`}
-                    className={`flex items-center gap-3 rounded-xl p-3 transition sm:gap-4 hover:bg-white/[0.07] ${me ? "bg-teal-400/10 ring-1 ring-teal-300/25" : "bg-white/[0.03]"}`}
+                    className={`flex items-center gap-3 rounded-xl p-3 transition sm:gap-4 hover:bg-ink/[0.07] ${me ? "bg-teal-400/10 ring-1 ring-teal-300/25" : "bg-ink/[0.03]"}`}
                   >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-semibold">{initials(r.donor)}</span>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink/10 text-xs font-semibold">{initials(r.donor)}</span>
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-medium">{r.donor}{me && <span className="ml-2 text-xs text-teal-300">You</span>}</div>
                       <div className="text-xs text-muted-foreground tabular-nums">

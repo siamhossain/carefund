@@ -6,6 +6,7 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-ink: var(--ink);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
@@ -49,41 +50,109 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* CareFund "Deep Ocean" theme: one dark theme (the app is always dark). */
-:root,
+/*
+ * CareFund themes. Light "Clinic Calm" is the default; `.dark` on <html> switches to "Soft Night".
+ * The choice is stored in localStorage and applied before paint by the script in app/layout.tsx.
+ */
+:root {
+  --background: #F4F8F8;
+  --foreground: #10302F;
+  --card: #FFFFFF;
+  --card-foreground: #10302F;
+  --popover: #FFFFFF;
+  --popover-foreground: #10302F;
+  --primary: #0F766E;
+  --primary-foreground: #FFFFFF;
+  --secondary: #EEF4F4;
+  --secondary-foreground: #10302F;
+  --muted: #EEF4F4;
+  --muted-foreground: #536B6A;
+  --accent: #DDF2EF;
+  --accent-foreground: #10302F;
+  --destructive: #BE123C;
+  --border: #DCE7E7;
+  --input: #C9D9D9;
+  --ring: #0F766E;
+  --chart-1: #0F766E;
+  --chart-2: #0369A1;
+  --chart-3: #1D4ED8;
+  --chart-4: #5EC4B6;
+  --chart-5: #15803D;
+  --radius: 0.9rem;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #10302F;
+  --sidebar-primary: #0F766E;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #DDF2EF;
+  --sidebar-accent-foreground: #10302F;
+  --sidebar-border: #DCE7E7;
+  --sidebar-ring: #0F766E;
+  /* Faint overlays (hover rows, dividers): dark ink on light, white on dark. */
+  --ink: #10302F;
+  --brand: linear-gradient(135deg, #0F766E, #115E59);
+  --card-shadow: 0 1px 2px rgb(16 48 47 / 6%), 0 4px 14px rgb(16 48 47 / 5%);
+  /* Pale accent shades are tuned for dark backgrounds; use the deeper ones on white so text stays readable. */
+  --color-teal-200: #115E59;
+  --color-teal-300: #0F766E;
+  --color-green-300: #15803D;
+  --color-rose-100: #881337;
+  --color-rose-200: #9F1239;
+  --color-rose-300: #BE123C;
+  --color-amber-200: #92400E;
+  --color-amber-300: #B45309;
+  --color-sky-200: #075985;
+  --color-sky-300: #0369A1;
+  --color-blue-300: #1D4ED8;
+  color-scheme: light;
+}
+
 .dark {
-  --background: #071A1F;
-  --foreground: #E2F0F2;
-  --card: #0E252C;
-  --card-foreground: #E2F0F2;
-  --popover: #0E252C;
-  --popover-foreground: #E2F0F2;
-  --primary: #2DD4BF;
-  --primary-foreground: #04201C;
-  --secondary: #162C38;
-  --secondary-foreground: #E2F0F2;
-  --muted: #12303A;
-  --muted-foreground: #94AEB5;
-  --accent: #163843;
-  --accent-foreground: #E2F0F2;
-  --destructive: oklch(0.7 0.19 18);
-  --border: #1F3E47;
-  --input: #2A4F5A;
-  --ring: #2DD4BF;
-  --chart-1: #2DD4BF;
+  --background: #0F1720;
+  --foreground: #E6EDF3;
+  --card: #17212C;
+  --card-foreground: #E6EDF3;
+  --popover: #17212C;
+  --popover-foreground: #E6EDF3;
+  --primary: #5EC4B6;
+  --primary-foreground: #0B1A1A;
+  --secondary: #1E2A36;
+  --secondary-foreground: #E6EDF3;
+  --muted: #1E2A36;
+  --muted-foreground: #9AA8B6;
+  --accent: #1F3A3A;
+  --accent-foreground: #E6EDF3;
+  --destructive: #FB7185;
+  --border: #2A3746;
+  --input: #33424F;
+  --ring: #5EC4B6;
+  --chart-1: #5EC4B6;
   --chart-2: #7DD3FC;
-  --chart-3: #3B82F6;
+  --chart-3: #60A5FA;
   --chart-4: #A5F3FC;
   --chart-5: #4ADE80;
-  --radius: 0.9rem;
-  --sidebar: oklch(1 0 0 / 3%);
-  --sidebar-foreground: #E2F0F2;
-  --sidebar-primary: #2DD4BF;
-  --sidebar-primary-foreground: #04201C;
-  --sidebar-accent: #163843;
-  --sidebar-accent-foreground: #E2F0F2;
-  --sidebar-border: #1F3E47;
-  --sidebar-ring: #2DD4BF;
+  --sidebar: #131C26;
+  --sidebar-foreground: #E6EDF3;
+  --sidebar-primary: #5EC4B6;
+  --sidebar-primary-foreground: #0B1A1A;
+  --sidebar-accent: #1F3A3A;
+  --sidebar-accent-foreground: #E6EDF3;
+  --sidebar-border: #2A3746;
+  --sidebar-ring: #5EC4B6;
+  --ink: #FFFFFF;
+  --brand: linear-gradient(135deg, #1E4E55, #173A45);
+  --card-shadow: none;
+  /* Back to Tailwind's own pale shades on dark. */
+  --color-teal-200: oklch(91% 0.096 180.426);
+  --color-teal-300: oklch(85.5% 0.138 181.071);
+  --color-green-300: oklch(87.1% 0.15 154.449);
+  --color-rose-100: oklch(94.1% 0.03 12.58);
+  --color-rose-200: oklch(89.2% 0.058 10.001);
+  --color-rose-300: oklch(81% 0.117 11.638);
+  --color-amber-200: oklch(92.4% 0.12 95.746);
+  --color-amber-300: oklch(87.9% 0.169 91.605);
+  --color-sky-200: oklch(90.1% 0.058 230.902);
+  --color-sky-300: oklch(82.8% 0.111 230.318);
+  --color-blue-300: oklch(80.9% 0.105 251.813);
   color-scheme: dark;
 }
 
@@ -93,19 +162,13 @@
   }
   body {
     @apply bg-background text-foreground;
-    /* Aurora glows, fixed behind everything */
-    background-image:
-      radial-gradient(55rem 38rem at -10% -15%, rgb(45 212 191 / 16%), transparent 60%),
-      radial-gradient(50rem 36rem at 110% -5%, rgb(14 165 233 / 18%), transparent 60%),
-      radial-gradient(48rem 36rem at 50% 115%, rgb(29 78 216 / 16%), transparent 60%);
-    background-attachment: fixed;
   }
   h1, h2, h3 {
     font-family: var(--font-display);
     letter-spacing: -0.02em;
   }
   ::selection {
-    background: rgb(45 212 191 / 35%);
+    background: color-mix(in oklab, var(--primary) 25%, transparent);
   }
   html {
     @apply font-sans;
@@ -113,22 +176,20 @@
 }
 /* ─── CareFund utilities ─────────────────────────────────────────────── */
 @utility gradient-text {
-  background-image: linear-gradient(90deg, #5EEAD4, #7DD3FC);
-  background-clip: text;
-  color: transparent;
+  color: var(--primary);
 }
 @utility bg-brand {
-  background-image: linear-gradient(120deg, #0E7490, #0369A1 55%, #1D4ED8);
+  background-image: var(--brand);
 }
+/* Plain card surface (the name is historical: it used to be frosted glass). */
 @utility glass {
-  background-image: linear-gradient(160deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 2%) 60%), linear-gradient(rgb(14 37 44 / 55%), rgb(14 37 44 / 55%));
-  backdrop-filter: blur(22px) saturate(160%);
-  border: 1px solid rgb(94 234 212 / 12%);
+  background-color: var(--card);
+  border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 12%), 0 10px 40px -12px rgb(14 165 233 / 25%);
+  box-shadow: var(--card-shadow);
 }
 @utility glow {
-  box-shadow: 0 0 0 1px rgb(94 234 212 / 35%), 0 0 26px -4px rgb(45 212 191 / 55%);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--primary) 45%, transparent);
 }
 @utility font-display {
   font-family: var(--font-display);

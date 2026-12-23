@@ -48,7 +48,7 @@ export default async function DonorHistoryPage({ params, searchParams }: PagePro
       <MonthRangeFilter base={`/donor/donors/${user.id}`} range={range} />
 
       <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatTile icon={Wallet} tone="sky" label="Due" value={t(totals.expected)} />
+        <StatTile icon={Wallet} tone="sky" label="Total donation" value={t(totals.expected)} />
         <StatTile icon={HandCoins} tone="green" label="Paid" value={t(totals.paid)} />
         <StatTile icon={PiggyBank} tone="blue" label="Still owed" value={t(totals.outstanding)} />
         <StatTile icon={CalendarCheck2} tone="teal" label="Months fully paid" value={`${totals.fullyPaid} of ${months.length}`} />
@@ -60,7 +60,7 @@ export default async function DonorHistoryPage({ params, searchParams }: PagePro
         ) : (
           <ul className="grid gap-2">
             {months.map((m) => (
-              <li key={m.period.toISOString()} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-white/[0.03] p-3">
+              <li key={m.period.toISOString()} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-ink/[0.03] p-3">
                 <div className="min-w-32 flex-1">
                   <div className="text-sm font-medium">{periodLabel(m.period)}</div>
                   <div className="text-xs text-muted-foreground tabular-nums">
@@ -79,7 +79,7 @@ export default async function DonorHistoryPage({ params, searchParams }: PagePro
         {payments.length === 0 ? (
           <p className="text-sm text-muted-foreground">No payments in this range.</p>
         ) : (
-          <ul className="divide-y divide-white/5">
+          <ul className="divide-y divide-ink/5">
             {payments.map((r) => (
               <li key={r.id} className="flex items-start justify-between gap-4 py-2.5 text-sm">
                 <div className="min-w-0">

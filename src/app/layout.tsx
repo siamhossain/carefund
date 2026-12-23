@@ -13,9 +13,15 @@ export const metadata: Metadata = {
   description: "Private medical-donation tracker",
 };
 
+// Runs before first paint: apply the saved theme, else follow the device setting. Keep in sync with ThemeToggle.
+const themeScript = `try{var t=localStorage.getItem("carefund-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`dark ${body.variable} ${display.variable} ${bangla.variable} h-full antialiased`}>
+    <html lang="en" suppressHydrationWarning className={`${body.variable} ${display.variable} ${bangla.variable} h-full antialiased`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="flex min-h-full flex-col [font-family:var(--font-sans),var(--font-bangla),system-ui,sans-serif]">
         {children}
       </body>

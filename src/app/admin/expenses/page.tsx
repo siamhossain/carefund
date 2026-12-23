@@ -49,7 +49,7 @@ export default async function ExpensesPage() {
 
       <section className="grid gap-3">
         <h2 className="text-lg font-semibold">Recent expenses</h2>
-        <ul className="glass divide-y divide-white/10 overflow-hidden">
+        <ul className="glass divide-y divide-ink/10 overflow-hidden">
           {expenses.length === 0 && <li className="p-3 text-sm text-muted-foreground">None yet.</li>}
           {expenses.map((e) => (
             <li key={e.id} className={`flex flex-wrap items-start justify-between gap-2 p-3 text-sm ${e.voidedAt ? "opacity-60" : ""}`}>

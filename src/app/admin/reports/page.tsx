@@ -66,7 +66,7 @@ function Breakdown({ title, rows, csv }: { title: string; rows: [string, { toFix
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing in this range.</p>
       ) : (
-        <ul className="glass divide-y divide-white/10 overflow-hidden text-sm">
+        <ul className="glass divide-y divide-ink/10 overflow-hidden text-sm">
           {rows.map(([k, v]) => (
             <li key={k} className="flex justify-between gap-2 p-2"><span>{k}</span><span className="tabular-nums">{t(v)}</span></li>
           ))}

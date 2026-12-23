@@ -48,9 +48,7 @@ export function FundSummaryCards({ summary: s, reportHref, accountsHref }: {
 
       <div className="mt-4 grid gap-4 lg:grid-cols-5">
         {/* Since the start */}
-        <section className="bg-brand relative overflow-hidden rounded-3xl p-6 text-white shadow-2xl shadow-blue-500/30 lg:col-span-3">
-          <div className="pointer-events-none absolute -top-16 -right-10 size-56 rounded-full bg-white/15 blur-2xl" />
-          <div className="pointer-events-none absolute -bottom-20 left-10 size-56 rounded-full bg-teal-300/25 blur-3xl" />
+        <section className="bg-brand relative overflow-hidden rounded-3xl p-6 text-white shadow-sm lg:col-span-3">
           <div className="relative flex items-center gap-2 text-sm text-white/85">
             <PiggyBank className="size-4" /> {s.since ? `Since ${periodLabel(s.since)}` : "Since the start"}
           </div>
@@ -92,7 +90,7 @@ function Figure({ icon: Icon, tone, label, value, hint, valueClass = "" }: {
   icon: typeof Wallet; tone: string; label: string; value: string; hint: string; valueClass?: string;
 }) {
   return (
-    <div className="flex flex-col items-start gap-2 rounded-xl bg-white/[0.03] p-3 sm:flex-row sm:gap-3 sm:p-4">
+    <div className="flex flex-col items-start gap-2 rounded-xl bg-ink/[0.03] p-3 sm:flex-row sm:gap-3 sm:p-4">
       <span className={`grid size-9 shrink-0 place-items-center rounded-xl ring-1 sm:size-10 ${tone}`}><Icon className="size-5" /></span>
       <div className="min-w-0">
         <div className="text-xs text-muted-foreground">{label}</div>

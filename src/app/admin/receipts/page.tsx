@@ -48,7 +48,7 @@ export default async function ReceiptsPage() {
 
       <section className="grid gap-3">
         <h2 className="text-lg font-semibold">Recent receipts</h2>
-        <ul className="glass divide-y divide-white/10 overflow-hidden">
+        <ul className="glass divide-y divide-ink/10 overflow-hidden">
           {receipts.length === 0 && <li className="p-3 text-sm text-muted-foreground">None yet.</li>}
           {receipts.map((r) => {
             const allocated = r.allocations.reduce((s, a) => s.plus(a.amount), new Prisma.Decimal(0));
