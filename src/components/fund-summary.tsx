@@ -50,7 +50,8 @@ export function FundSummaryCards({ summary: s, reportHref, accountsHref }: {
         {/* Since the start */}
         <section className="bg-brand relative overflow-hidden rounded-3xl p-6 text-white shadow-sm lg:col-span-3">
           <div className="relative flex items-center gap-2 text-sm text-white/85">
-            <PiggyBank className="size-4" /> {s.since ? `Since ${periodLabel(s.since)}` : "Since the start"}
+            <PiggyBank className="size-5" />
+            <span className="text-base font-bold text-white">{s.since ? `Since ${periodLabel(s.since)}` : "Since the start"}</span>
           </div>
           <div className="relative mt-4 grid gap-6 sm:grid-cols-2">
             <div>

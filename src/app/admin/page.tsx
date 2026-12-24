@@ -63,7 +63,7 @@ export default async function AdminDashboard() {
   return (
     <>
       <PageHeader eyebrow={periodLabel(period)} title={`${greeting()}, ${user.name.split(" ")[0]}`} description="Here is where the fund stands today.">
-        <ActionButton action={generateMonthAction} label="Generate this month" pendingLabel="Generating…" size="sm" />
+        <ActionButton action={generateMonthAction} label="Refresh this month's dues" pendingLabel="Refreshing…" size="sm" />
       </PageHeader>
 
       <FundSummaryCards
