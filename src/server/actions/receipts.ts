@@ -1,9 +1,12 @@
 "use server";
 
+import { after } from "next/server";
+
 import {
   applyCreditSchema, recordReceiptSchema, rejectConfirmationSchema, verifySchema, voidReceiptSchema,
 } from "@/lib/validation/receipts";
 import { db } from "@/server/db";
+import { sendReceiptEmail } from "@/server/notify";
 import {
   applyCredit, deleteVoidedReceipt, recordReceipt, rejectConfirmation, undoVerification, verifyConfirmation, voidReceipt,
 } from "@/server/services/receipts";
@@ -15,6 +18,12 @@ import { type ActionState, adminAction } from "./shared";
 const paths = ["/admin/confirmations", "/admin/receipts", "/admin", "/donor"];
 
 type Result = { allocated: { toFixed(n: number): string }; credit: { toFixed(n: number): string } };
+/** Email the donor their receipt once the response is sent (never slows down or fails the action). */
+const emailReceipt = <T extends { receipt: { id: string } }>(r: T) => {
+  after(() => sendReceiptEmail(db, r.receipt.id));
+  return r;
+};
+
 const summary = (verb: string) => (r: unknown) => {
   const { allocated, credit } = r as Result;
   return `${verb} ৳${allocated.toFixed(2)} to the month${Number(credit.toFixed(2)) > 0 ? `, ৳${credit.toFixed(2)} kept as credit` : ""}.`;
@@ -23,7 +32,7 @@ const summary = (verb: string) => (r: unknown) => {
 export async function verifyConfirmationAction(_: ActionState, formData: FormData) {
   return adminAction(
     verifySchema, formData,
-    (actor, { confirmationId, ...receipt }) => verifyConfirmation(db, actor, confirmationId, receipt),
+    async (actor, { confirmationId, ...receipt }) => emailReceipt(await verifyConfirmation(db, actor, confirmationId, receipt)),
     summary("Verified:"), paths,
   );
 }
@@ -37,7 +46,7 @@ export async function rejectConfirmationAction(_: ActionState, formData: FormDat
 export async function recordReceiptAction(_: ActionState, formData: FormData) {
   return adminAction(
     recordReceiptSchema, formData,
-    (actor, { userId, period, ...receipt }) => recordReceipt(db, actor, userId, period, receipt),
+    async (actor, { userId, period, ...receipt }) => emailReceipt(await recordReceipt(db, actor, userId, period, receipt)),
     summary("Recorded:"), paths,
   );
 }

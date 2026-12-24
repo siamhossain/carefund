@@ -8,7 +8,8 @@ import { nextCookies } from "better-auth/next-js";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth-rules";
 import { amountSchema, nameSchema, phoneSchema } from "@/lib/validation/users";
 import { db } from "@/server/db";
-import { sendEmail, verificationEmail } from "@/server/email";
+import { sendEmail } from "@/server/email";
+import { verificationEmail } from "@/server/emails/verification";
 
 /**
  * Better Auth structuredClone()s user rows, and Prisma Decimal objects cannot be cloned, so its
