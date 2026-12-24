@@ -144,7 +144,7 @@ fictional data (it wipes the database first).
 | `DATABASE_URL` | The app's database (Neon: the **pooled** string) |
 | `TEST_DATABASE_URL` | `npm test` (must end in `_test`; local only) |
 | `BETTER_AUTH_SECRET` | Signing sessions (`openssl rand -base64 32`) |
-| `BETTER_AUTH_URL` | The site's address, e.g. `https://carefund.vercel.app` |
+| `BETTER_AUTH_URL` | The site's address, e.g. `https://carefund-zeta.vercel.app` |
 | `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME` | Sending email (sender verified in Brevo) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Phone notifications (`npx web-push generate-vapid-keys`) |
 | `CRON_SECRET` | Protects the daily reminder job (Vercel only) |

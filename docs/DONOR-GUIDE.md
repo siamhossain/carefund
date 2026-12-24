@@ -1,6 +1,6 @@
 # 💚 CareFund: Donor Guide (2-minute read)
 
-🔗 **Link:** https://carefund.vercel.app
+🔗 **Link:** https://carefund-zeta.vercel.app
 
 ---
 
@@ -11,10 +11,16 @@
 4. Wait for the admin to **approve** you, then **Sign in**.
 
 ## 2️⃣ Install the app (30 seconds)
-- **Android:** tap **Install** on the CareFund card, or **⋮** (top right) → **Install app**.
-- **iPhone:** tap **Share** ⬆️ → **Add to Home Screen** → **Add**.
+**Android (Chrome)**
+1. Sign in. At the top of your home page you'll see a box: **"Install CareFund"**.
+2. Tap its **Install** button, then **Install** again.
+- No box? Tap the **three dots ⋮** at the **top-right corner of Chrome** → **Install app** (or **Add to Home screen**).
 
-✅ The CareFund icon is now on your phone. No need to type the link again.
+**iPhone (Safari)**
+1. Tap the **Share** button (a square with an arrow ⬆️) at the **bottom of the screen**.
+2. Scroll down → **Add to Home Screen** → **Add**.
+
+✅ Now open CareFund from the **icon on your phone**, like any app. No need to type the link again.
 
 ## 3️⃣ Every month
 1. **Pay** by bKash, bank or cash, as usual.
