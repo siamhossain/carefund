@@ -42,3 +42,7 @@ yarn-error.log*
 next-env.d.ts
 
 /src/generated/prisma
+
+# Private notes (not for GitHub)
+/docs/CODE-STRUCTURE.md
+/docs/DATABASE.md
