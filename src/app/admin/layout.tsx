@@ -1,3 +1,4 @@
+import { AdminMobileMenu } from "@/components/admin-mobile-menu";
 import { AdminNav } from "@/components/admin-nav";
 import { Brand } from "@/components/brand";
 import { LogoutButton } from "@/components/logout-button";
@@ -18,18 +19,17 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
 
   return (
     <div className="flex flex-1 flex-col lg:flex-row">
-      <aside className="z-10 border-b border-ink/10 bg-sidebar backdrop-blur-xl lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-b-0">
-        <div className="flex items-center justify-between gap-3 p-4 lg:p-5">
+      <AdminMobileMenu counts={{ confirmations, users }} name={user.name} email={user.email} />
+      {/* Desktop sidebar */}
+      <aside className="z-10 hidden border-r border-ink/10 bg-sidebar backdrop-blur-xl lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col">
+        <div className="flex items-center justify-between gap-3 p-5">
           <Brand subtitle="Admin" href="/admin" />
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
-            <LogoutButton className="lg:hidden" />
-          </div>
+          <ThemeToggle />
         </div>
-        <div className="px-3 pb-3 lg:flex-1 lg:overflow-y-auto">
+        <div className="flex-1 overflow-y-auto px-3 pb-3">
           <AdminNav counts={{ confirmations, users }} />
         </div>
-        <div className="hidden items-center gap-3 border-t border-ink/10 p-4 lg:flex">
+        <div className="flex items-center gap-3 border-t border-ink/10 p-4">
           <span className="grid size-9 place-items-center rounded-full bg-ink/10 text-sm font-semibold">{initials}</span>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium">{user.name}</div>

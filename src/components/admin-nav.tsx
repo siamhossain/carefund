@@ -17,11 +17,18 @@ const items = [
   { href: "/admin/users", label: "Donors", icon: Users, badge: "users" },
 ] as const;
 
-export function AdminNav({ counts }: { counts: { confirmations: number; users: number } }) {
+export type NavCounts = { confirmations: number; users: number };
+
+/**
+ * The admin menu, top to bottom. Used in the desktop sidebar and in the mobile drawer; in the drawer
+ * `open` staggers the items in as it slides open, and `onNavigate` closes it.
+ */
+export function AdminNav({ counts, open, onNavigate }: { counts: NavCounts; open?: boolean; onNavigate?: () => void }) {
   const path = usePathname();
+  const drawer = open !== undefined;
   return (
-    <nav className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
-      {items.map(({ href, label, icon: Icon, ...rest }) => {
+    <nav aria-label="Admin menu" className="flex flex-col gap-1">
+      {items.map(({ href, label, icon: Icon, ...rest }, i) => {
         const active = href === "/admin" ? path === href : path.startsWith(href);
         const count = "badge" in rest ? counts[rest.badge] : 0;
         return (
@@ -29,9 +36,13 @@ export function AdminNav({ counts }: { counts: { confirmations: number; users: n
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-              active ? "bg-accent text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
-            }`}
+            onClick={onNavigate}
+            style={drawer ? { transitionDelay: open ? `${80 + i * 30}ms` : "0ms" } : undefined}
+            className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 text-sm font-medium ${
+              drawer
+                ? `py-2.5 transition-[background-color,color,opacity,translate] duration-300 ease-out motion-reduce:transition-none ${open ? "translate-x-0 opacity-100" : "-translate-x-3 opacity-0"}`
+                : "py-2 transition-colors"
+            } ${active ? "bg-accent text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
           >
             <Icon className="size-4 shrink-0" />
             <span className="whitespace-nowrap">{label}</span>
