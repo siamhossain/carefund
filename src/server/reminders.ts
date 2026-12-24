@@ -3,7 +3,8 @@ import "server-only";
 import { Prisma, type PrismaClient, type ReminderChannel } from "@/generated/prisma/client";
 import { currentPeriod, formatPeriod, periodLabel, todayInDhaka } from "@/lib/period";
 import { sendEmail } from "@/server/email";
-import { type ReminderData, type ReminderKind, reminderEmail } from "@/server/emails/reminder";
+import { type ReminderData, type ReminderKind, reminderEmail, reminderMessage } from "@/server/emails/reminder";
+import { sendPush } from "@/server/push";
 import { generateMonth } from "@/server/services/contributions";
 
 type Db = PrismaClient;
@@ -18,9 +19,6 @@ export const SCHEDULE: Record<number, { kind: ReminderKind; channels: ReminderCh
   8: { kind: "reminder", channels: ["PUSH"] },
   10: { kind: "last", channels: ["EMAIL", "PUSH"] },
 };
-
-/** Channels that can actually send today. PUSH joins once phone notifications are built. */
-const ENABLED: ReminderChannel[] = ["EMAIL"];
 
 export type UnpaidDonor = { id: string; name: string; email: string } & Pick<ReminderData, "expected" | "outstanding">;
 
@@ -59,10 +57,14 @@ export type ReminderRun = {
   failed: number;
 };
 
-async function deliver(channel: ReminderChannel, kind: ReminderKind, donor: UnpaidDonor, month: string) {
+/** Send one reminder; false when there was nobody to reach (no phone with notifications on). */
+async function deliver(db: Db, channel: ReminderChannel, kind: ReminderKind, donor: UnpaidDonor, month: string) {
   if (channel === "EMAIL") {
     await sendEmail({ to: donor.email, toName: donor.name, ...reminderEmail(kind, { ...donor, month }) });
+    return true;
   }
+  const { title, body } = reminderMessage(kind, { ...donor, month });
+  return (await sendPush(db, donor.id, { title, body, url: "/donor", tag: "reminder" })) > 0;
 }
 
 /**
@@ -88,10 +90,13 @@ export async function runReminders(db: Db, { now = new Date(), manualBy }: { now
   const donors = await unpaidDonors(db, period);
   run.donors = donors.length;
   const month = periodLabel(period);
-  const channels = plan.channels.filter((c) => ENABLED.includes(c));
+  const withPhone = new Set(
+    (await db.pushSubscription.findMany({ where: { userId: { in: donors.map((d) => d.id) } }, select: { userId: true } })).map((s) => s.userId),
+  );
 
   for (const donor of donors) {
-    for (const channel of channels) {
+    for (const channel of plan.channels) {
+      if (channel === "PUSH" && !withPhone.has(donor.id)) continue;
       const key = { userId: donor.id, period, slot: plan.slot, channel };
       try {
         await db.reminderLog.create({ data: key });
@@ -103,8 +108,12 @@ export async function runReminders(db: Db, { now = new Date(), manualBy }: { now
         throw err;
       }
       try {
-        await deliver(channel, plan.kind, donor, month);
-        run.sent[channel]++;
+        if (await deliver(db, channel, plan.kind, donor, month)) {
+          run.sent[channel]++;
+        } else {
+          // Every device had expired: release the claim so it isn't counted as sent.
+          await db.reminderLog.delete({ where: { userId_period_slot_channel: key } }).catch(() => {});
+        }
       } catch (err) {
         run.failed++;
         console.error(`[reminders] ${channel} to ${donor.id} failed:`, err);

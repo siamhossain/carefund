@@ -40,7 +40,7 @@ export function SendRemindersButton({ action, unpaid, month }: {
                 <AlertDialog.Description className="mt-1 text-sm text-muted-foreground">
                   {unpaid === 0
                     ? `Everyone has paid or confirmed ${month}, so nobody will get a reminder.`
-                    : `${unpaid} donor${unpaid === 1 ? " hasn't" : "s haven't"} paid ${month} yet. Each gets a reminder email with the amount still due. Donors waiting for your verification are skipped.`}
+                    : `${unpaid} donor${unpaid === 1 ? " hasn't" : "s haven't"} paid ${month} yet. Each gets a reminder email and, if they turned them on, a phone notification with the amount still due. Donors waiting for your verification are skipped.`}
                 </AlertDialog.Description>
               </div>
             </div>

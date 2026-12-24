@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ActionButton } from "@/components/action-button";
 import { FundSummaryCards } from "@/components/fund-summary";
 import { InstallApp } from "@/components/install-app";
+import { NotificationToggle } from "@/components/notification-toggle";
 import { StatusBadge } from "@/components/status-badge";
 import { ProgressBar } from "@/components/ui-kit";
 import { Prisma } from "@/generated/prisma/client";
@@ -46,6 +47,8 @@ export default async function DonorHome() {
 
       {/* Your donation this month */}
       {thisMonth ? <ThisMonth month={thisMonth} /> : <p className="glass p-4 text-sm">No donation is due this month.</p>}
+
+      {process.env.VAPID_PUBLIC_KEY && <NotificationToggle publicKey={process.env.VAPID_PUBLIC_KEY} />}
 
       {/* Shortcuts, like app icons */}
       <nav aria-label="Donor menu" className="mt-4 grid grid-cols-3 gap-3">
