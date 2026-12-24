@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { auth } from "@/server/auth/auth";
 import { homeFor } from "@/server/auth/guards";
+import { outbox } from "@/server/email";
 
 import { createAdmin } from "../scripts/create-admin-core";
 import { resetPassword } from "../scripts/reset-password-core";
@@ -11,7 +12,10 @@ import { resetDb, testDb } from "./helpers/db";
 const BASE = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
 const PASSWORD = "correct horse battery";
 
-beforeEach(resetDb);
+beforeEach(async () => {
+  outbox.length = 0;
+  await resetDb();
+});
 afterAll(() => testDb.$disconnect());
 
 /** A real HTTP request through Better Auth's handler (the path the browser uses; rate limited). */
@@ -70,6 +74,47 @@ describe("sign-up", () => {
     const user = await testDb.user.findUniqueOrThrow({ where: { email: "dina@example.test" } });
     expect(user).toMatchObject({ role: "DONOR", status: "PENDING_APPROVAL" });
     expect(await testDb.session.count({ where: { userId: user.id } })).toBe(0);
+  });
+});
+
+describe("email verification", () => {
+  const linkIn = (text: string) => text.match(/https?:\/\/\S+\/verify-email\?\S+/)?.[0] ?? "";
+
+  it("emails a link on sign-up, blocks sign-in until it is opened, then lets the user in", async () => {
+    const signUp = await post("/sign-up/email", {
+      name: "Dina", email: "dina@example.test", password: PASSWORD, phone: "01812345678", proposedAmount: "500",
+      callbackURL: "/email-verified",
+    }, "192.0.2.20");
+    expect(signUp.status).toBe(200);
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]).toMatchObject({ to: "dina@example.test", subject: "Confirm your email for CareFund" });
+    const link = linkIn(outbox[0].text);
+    expect(link).not.toBe("");
+
+    // Signing in first is refused, and a fresh link is sent.
+    const early = await post("/sign-in/email", { email: "dina@example.test", password: PASSWORD, callbackURL: "/email-verified" }, "192.0.2.21");
+    expect(early.status).toBe(403);
+    expect((await early.json()).code).toBe("EMAIL_NOT_VERIFIED");
+    expect(outbox).toHaveLength(2);
+    expect(await testDb.session.count()).toBe(0);
+
+    // A wrong password does not trigger a resend.
+    await post("/sign-in/email", { email: "dina@example.test", password: "wrong password!" }, "192.0.2.22");
+    expect(outbox).toHaveLength(2);
+
+    const open = await auth.handler(new Request(link));
+    expect(open.status).toBe(302);
+    expect(open.headers.get("location")).toContain("/email-verified");
+    expect(open.headers.get("location")).not.toContain("error");
+    expect((await testDb.user.findUniqueOrThrow({ where: { email: "dina@example.test" } })).emailVerified).toBe(true);
+
+    expect((await post("/sign-in/email", { email: "dina@example.test", password: PASSWORD }, "192.0.2.23")).status).toBe(200);
+  });
+
+  it("redirects a broken link with an error", async () => {
+    const res = await auth.handler(new Request(`${BASE}/api/auth/verify-email?token=nope&callbackURL=/email-verified`));
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toMatch(/\/email-verified\?error=/);
   });
 });
 

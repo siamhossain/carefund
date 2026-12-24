@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, MailCheck, MailQuestion } from "lucide-react";
 import Link from "next/link";
 
 import { formatTaka } from "@/lib/money";
@@ -19,7 +19,7 @@ export default async function UsersPage() {
     where: { role: "DONOR" },
     orderBy: [{ createdAt: "asc" }],
     select: {
-      id: true, name: true, email: true, phone: true, status: true,
+      id: true, name: true, email: true, emailVerified: true, phone: true, status: true,
       proposedAmount: true, defaultAmount: true, createdAt: true, approvedAt: true,
       _count: { select: { receipts: true, confirmations: true } },
     },
@@ -33,8 +33,14 @@ export default async function UsersPage() {
     <div className="grid gap-8">
       <Section title={`Waiting for approval (${pending.length})`} dot={STATUS.PENDING_APPROVAL.dot} empty="No pending registrations.">
         {pending.map((u) => (
-          <Row key={u.id} user={u} detail={`Offered ${u.proposedAmount ? formatTaka(u.proposedAmount) : "—"} · registered ${date(u.createdAt)}`}>
-            <ApproveForm userId={u.id} proposedAmount={u.proposedAmount?.toString() ?? ""} />
+          <Row key={u.id} user={u} showEmailCheck detail={`Offered ${u.proposedAmount ? formatTaka(u.proposedAmount) : "—"} · registered ${date(u.createdAt)}`}>
+            {u.emailVerified ? (
+              <ApproveForm userId={u.id} proposedAmount={u.proposedAmount?.toString() ?? ""} />
+            ) : (
+              <p className="max-w-56 self-center text-xs text-muted-foreground">
+                Approve after they confirm their email (we sent them a link).
+              </p>
+            )}
             <RejectForm userId={u.id} />
           </Row>
         ))}
@@ -83,8 +89,11 @@ function Section({ title, dot, empty, children }: { title: string; dot: string; 
 }
 
 function Row({
-  user, detail, children,
-}: { user: { id: string; name: string; email: string; phone: string | null; status: Status }; detail: string; children?: React.ReactNode }) {
+  user, detail, showEmailCheck = false, children,
+}: {
+  user: { id: string; name: string; email: string; emailVerified: boolean; phone: string | null; status: Status };
+  detail: string; showEmailCheck?: boolean; children?: React.ReactNode;
+}) {
   const st = STATUS[user.status];
   return (
     <li className="flex flex-wrap items-start justify-between gap-4 p-3">
@@ -97,6 +106,17 @@ function Row({
             <span className="size-1.5 rounded-full bg-current" />
             {st.label}
           </span>
+          {showEmailCheck && (
+            user.emailVerified ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-green-400/15 px-2.5 py-0.5 text-xs font-medium text-green-300 ring-1 ring-green-400/30">
+                <MailCheck className="size-3.5" /> Email confirmed
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-ink/5 px-2.5 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-ink/15">
+                <MailQuestion className="size-3.5" /> Email not confirmed
+              </span>
+            )
+          )}
         </div>
         <div className="text-sm text-muted-foreground break-all">{user.email} · {user.phone ?? "no phone"}</div>
         <div className="text-sm text-muted-foreground">{detail}</div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 
@@ -20,7 +21,7 @@ const fields = [
 
 export function RegisterForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [done, setDone] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -29,8 +30,8 @@ export function RegisterForm() {
     if (!parsed.success) return setErrors(fieldErrors(parsed.error));
     setErrors({});
     startTransition(async () => {
-      const { error } = await authClient.signUp.email(parsed.data);
-      if (!error) return setDone(true);
+      const { error } = await authClient.signUp.email({ ...parsed.data, callbackURL: "/email-verified" });
+      if (!error) return setSentTo(parsed.data.email);
       setErrors({
         form:
           error.status === 429
@@ -42,12 +43,19 @@ export function RegisterForm() {
     });
   }
 
-  if (done) {
+  if (sentTo) {
     return (
-      <p role="status" className="text-sm">
-        Registration received. An admin will review it; you can{" "}
-        <Link href="/login" className="underline">sign in</Link> any time to check your status.
-      </p>
+      <div role="status" className="grid gap-3 text-sm">
+        <p className="flex items-center gap-2 text-base font-semibold"><MailCheck className="size-5 text-teal-300" /> Check your email</p>
+        <p>
+          We sent a link to <b className="break-all">{sentTo}</b>. Open it to confirm your email; after that an admin will
+          review your registration.
+        </p>
+        <p className="text-muted-foreground">
+          Not there after a few minutes? Check your spam folder. Signing in also sends a new link.
+        </p>
+        <Link href="/login" className="font-semibold text-teal-300 hover:text-teal-200">Go to sign in</Link>
+      </div>
     );
   }
 

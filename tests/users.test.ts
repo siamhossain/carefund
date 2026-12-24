@@ -57,7 +57,7 @@ describe("account lifecycle", () => {
   beforeEach(async () => {
     admin = await makeUser({ role: "ADMIN" });
     donor = await testDb.user.create({
-      data: { id: "donor-1", name: "D", email: "d@example.test", status: "PENDING_APPROVAL", proposedAmount: "800.00" },
+      data: { id: "donor-1", name: "D", email: "d@example.test", emailVerified: true, status: "PENDING_APPROVAL", proposedAmount: "800.00" },
     });
   });
 
@@ -105,10 +105,16 @@ describe("account lifecycle", () => {
     expect(await audit()).toHaveLength(1);
   });
 
+  it("refuses to approve a donor who hasn't confirmed their email", async () => {
+    await testDb.user.update({ where: { id: donor.id }, data: { emailVerified: false } });
+    await expect(approveUser(testDb, admin.id, donor.id, "1000.00")).rejects.toThrow(/confirmed their email/);
+    expect(await testDb.user.findUniqueOrThrow({ where: { id: donor.id } })).toMatchObject({ status: "PENDING_APPROVAL" });
+  });
+
   it("lets an approved donor (with money columns set) sign in", async () => {
     const res = await signUp({ email: "rina@example.test", phone: "01712345678", proposedAmount: "800" });
     expect(res.status).toBe(200);
-    const rina = await testDb.user.findUniqueOrThrow({ where: { email: "rina@example.test" } });
+    const rina = await testDb.user.update({ where: { email: "rina@example.test" }, data: { emailVerified: true } });
     await approveUser(testDb, admin.id, rina.id, "1000.00");
     const signIn = await auth.handler(
       new Request(`${BASE}/api/auth/sign-in/email`, {

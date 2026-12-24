@@ -8,8 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 
-function messageFor(error: { status: number; message?: string }): string {
+function messageFor(error: { status: number; code?: string; message?: string }): string {
   if (error.status === 429) return "Too many sign-in attempts. Wait a minute and try again.";
+  if (error.code === "EMAIL_NOT_VERIFIED") {
+    return "Please confirm your email first. We just sent you a new link (check your spam folder too).";
+  }
   if (error.status === 403) return error.message || "This account cannot sign in.";
   if (error.status === 401 || error.status === 400) return "Invalid email or password.";
   return "Sign-in failed. Please try again.";
@@ -28,6 +31,7 @@ export function LoginForm() {
       const { error } = await authClient.signIn.email({
         email: String(form.get("email") ?? ""),
         password: String(form.get("password") ?? ""),
+        callbackURL: "/email-verified", // where the confirm link (re)sent on this attempt leads
       });
       if (error) {
         setError(messageFor(error));

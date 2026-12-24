@@ -8,6 +8,7 @@ import { nextCookies } from "better-auth/next-js";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth-rules";
 import { amountSchema, nameSchema, phoneSchema } from "@/lib/validation/users";
 import { db } from "@/server/db";
+import { sendEmail, verificationEmail } from "@/server/email";
 
 /**
  * Better Auth structuredClone()s user rows, and Prisma Decimal objects cannot be cloned, so its
@@ -31,6 +32,18 @@ export const auth = betterAuth({
     maxPasswordLength: MAX_PASSWORD_LENGTH,
     // New accounts start PENDING_APPROVAL; don't hand them a session at sign-up.
     autoSignIn: false,
+    // No sign-in until the email link is clicked; then the admin approval step follows as before.
+    requireEmailVerification: true,
+  },
+
+  emailVerification: {
+    sendOnSignUp: true,
+    sendOnSignIn: true, // a sign-in attempt with an unconfirmed email sends a fresh link
+    autoSignInAfterVerification: false,
+    expiresIn: 60 * 60 * 24, // 24 hours
+    sendVerificationEmail: async ({ user, url }) => {
+      await sendEmail({ to: user.email, toName: user.name, ...verificationEmail(user.name, url) });
+    },
   },
 
   user: {
@@ -65,6 +78,7 @@ export const auth = betterAuth({
     customRules: {
       "/sign-in/email": { window: 60, max: 5 },
       "/sign-up/email": { window: 60 * 60, max: 5 },
+      "/send-verification-email": { window: 60 * 10, max: 3 },
     },
   },
 

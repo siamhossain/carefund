@@ -20,15 +20,19 @@ async function transition(
     reason?: string;
     extra?: { defaultAmount?: string; approvedAt?: Date };
     revokeSessions?: boolean;
+    requireVerifiedEmail?: boolean;
   },
 ) {
   return db.$transaction(async (tx) => {
     const before = await tx.user.findUnique({
       where: { id: args.userId },
-      select: { id: true, role: true, status: true, defaultAmount: true },
+      select: { id: true, role: true, status: true, defaultAmount: true, emailVerified: true },
     });
     if (!before) throw new ServiceError("User not found.");
     if (before.role !== "DONOR") throw new ServiceError("Admin accounts cannot be changed here.");
+    if (args.requireVerifiedEmail && !before.emailVerified) {
+      throw new ServiceError("This donor hasn't confirmed their email yet. Approve them after they click the link we emailed.");
+    }
 
     const { count } = await tx.user.updateMany({
       where: { id: args.userId, status: args.from },
@@ -58,7 +62,7 @@ async function transition(
 export function approveUser(db: Db, actorId: string, userId: string, defaultAmount: string) {
   return transition(db, {
     actorId, userId, from: "PENDING_APPROVAL", to: "ACTIVE", action: "USER_APPROVED",
-    extra: { defaultAmount, approvedAt: new Date() },
+    extra: { defaultAmount, approvedAt: new Date() }, requireVerifiedEmail: true,
   });
 }
 
