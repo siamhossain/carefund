@@ -10,7 +10,7 @@ export async function resetDb() {
   await testDb.$executeRawUnsafe(`
     TRUNCATE "AuditLog", "ReceiptAllocation", "Receipt", "Expense", "Transfer",
              "DonationConfirmation", "MonthlyContribution", "FundAccount",
-             "Session", "Account", "Verification", "RateLimit", "User"
+             "ReminderLog", "PushSubscription", "Session", "Account", "Verification", "RateLimit", "User"
     RESTART IDENTITY CASCADE`);
 }
 

@@ -3,13 +3,15 @@ import Link from "next/link";
 
 import { ActionButton } from "@/components/action-button";
 import { FundSummaryCards } from "@/components/fund-summary";
+import { SendRemindersButton } from "@/components/send-reminders-button";
 import { Panel, PageHeader } from "@/components/ui-kit";
 import { formatDateTime } from "@/lib/date";
 import { formatTaka } from "@/lib/money";
 import { currentPeriod, periodLabel } from "@/lib/period";
-import { generateMonthAction } from "@/server/actions/contributions";
+import { generateMonthAction, sendRemindersNowAction } from "@/server/actions/contributions";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
+import { unpaidDonors } from "@/server/reminders";
 import { generateMonth } from "@/server/services/contributions";
 import { collectedByType } from "@/server/services/ledger";
 import { fundSummary } from "@/server/services/reports";
@@ -41,7 +43,7 @@ export default async function AdminDashboard() {
   const period = currentPeriod();
   await generateMonth(db, { period, actorId: user.id }); // auto-generate; idempotent
 
-  const [summary, byType, confirmations, registrations, activeDonors, activity] = await Promise.all([
+  const [summary, byType, confirmations, registrations, activeDonors, activity, unpaid] = await Promise.all([
     fundSummary(db),
     collectedByType(db, period),
     db.donationConfirmation.findMany({
@@ -57,13 +59,17 @@ export default async function AdminDashboard() {
       orderBy: { createdAt: "desc" }, take: 8,
       select: { id: true, action: true, reason: true, createdAt: true, actor: { select: { name: true } } },
     }),
+    unpaidDonors(db, period),
   ]);
   const waiting = confirmations.length + registrations.length;
 
   return (
     <>
       <PageHeader eyebrow={periodLabel(period)} title={`${greeting()}, ${user.name.split(" ")[0]}`} description="Here is where the fund stands today.">
-        <ActionButton action={generateMonthAction} label="Refresh this month's dues" pendingLabel="Refreshing…" size="sm" />
+        <div className="flex flex-wrap items-start gap-2">
+          <SendRemindersButton action={sendRemindersNowAction} unpaid={unpaid.length} month={periodLabel(period)} />
+          <ActionButton action={generateMonthAction} label="Refresh this month's dues" pendingLabel="Refreshing…" size="sm" />
+        </div>
       </PageHeader>
 
       <FundSummaryCards

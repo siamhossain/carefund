@@ -78,6 +78,8 @@ model User {
   recordedTransfers     Transfer[]             @relation("TransferRecorder")
   voidedTransfers       Transfer[]             @relation("TransferVoider")
   auditLogs             AuditLog[]
+  reminders             ReminderLog[]
+  pushSubscriptions     PushSubscription[]
 
   @@index([status])
 }
@@ -294,4 +296,37 @@ model RateLimit {
   key         String @unique
   count       Int
   lastRequest BigInt
+}
+
+enum ReminderChannel {
+  EMAIL
+  PUSH
+}
+
+/// One row per reminder sent, so the same reminder never goes out twice (UNIQUE claim before sending).
+model ReminderLog {
+  id      String          @id @default(cuid())
+  userId  String
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  period  DateTime        @db.Date // the month the reminder is about
+  slot    String // "day-1", "day-5", "day-8", "day-10" (scheduled) or "manual-2026-12-24" (admin button)
+  channel ReminderChannel
+  sentAt  DateTime        @default(now())
+
+  @@unique([userId, period, slot, channel])
+  @@index([period])
+}
+
+/// A browser/phone that allowed CareFund notifications (Web Push). One donor may have several.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
