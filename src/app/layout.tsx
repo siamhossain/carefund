@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Hind_Siliguri, Plus_Jakarta_Sans, Sora } from "next/font/google";
 
 import "./globals.css";
@@ -11,6 +11,15 @@ const bangla = Hind_Siliguri({ variable: "--font-bangla", subsets: ["bengali"], 
 export const metadata: Metadata = {
   title: "CareFund",
   description: "Private medical-donation tracker",
+  appleWebApp: { capable: true, title: "CareFund", statusBarStyle: "default" },
+};
+
+// Colours the phone's status bar to match the light / dark theme.
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F4F8F8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0F1720" },
+  ],
 };
 
 // Runs before first paint: apply the saved theme, else follow the device setting. Keep in sync with ThemeToggle.

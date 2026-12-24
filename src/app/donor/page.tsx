@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { ActionButton } from "@/components/action-button";
 import { FundSummaryCards } from "@/components/fund-summary";
+import { InstallApp } from "@/components/install-app";
 import { StatusBadge } from "@/components/status-badge";
 import { ProgressBar } from "@/components/ui-kit";
 import { Prisma } from "@/generated/prisma/client";
@@ -40,6 +41,8 @@ export default async function DonorHome() {
         <div className="text-xs font-semibold tracking-widest text-teal-300 uppercase">{periodLabel(period)}</div>
         <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Hello, {user.name.split(" ")[0]} 👋</h1>
       </div>
+
+      <InstallApp />
 
       {/* Your donation this month */}
       {thisMonth ? <ThisMonth month={thisMonth} /> : <p className="glass p-4 text-sm">No donation is due this month.</p>}
