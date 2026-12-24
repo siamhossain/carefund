@@ -7,8 +7,6 @@ statement and verifies it. Expenses are recorded too, and every balance is calcu
 Live on **Vercel** with a **Neon** Postgres database; email through **Brevo**. Installable on phones
 as an app.
 
-Design decisions and status: [PLAN.md](PLAN.md).
-
 ## Stack
 
 Next.js 16 (App Router, Server Actions) · TypeScript · Tailwind 4 + shadcn/ui · PostgreSQL 16 / Neon ·
