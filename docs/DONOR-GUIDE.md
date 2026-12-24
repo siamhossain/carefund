@@ -1,0 +1,40 @@
+# 💚 CareFund: Donor Guide (2-minute read)
+
+🔗 **Link:** https://carefund.vercel.app
+
+---
+
+## 1️⃣ Join (one time)
+1. Open the link in **Chrome** (Android) or **Safari** (iPhone).
+2. Tap **Register**. Enter your name, email, mobile number and monthly amount.
+3. Open your **email** and tap **Confirm my email**. Can't find it? Check **Spam** and mark it **Not spam**.
+4. Wait for the admin to **approve** you, then **Sign in**.
+
+## 2️⃣ Install the app (30 seconds)
+- **Android:** tap **Install** on the CareFund card, or **⋮** (top right) → **Install app**.
+- **iPhone:** tap **Share** ⬆️ → **Add to Home Screen** → **Add**.
+
+✅ The CareFund icon is now on your phone. No need to type the link again.
+
+## 3️⃣ Every month
+1. **Pay** by bKash, bank or cash, as usual.
+2. Open CareFund and tap **Confirm my donation**.
+3. The admin checks it. You get a **"Payment received" email** (your receipt) ✓
+4. Paid only part? Tap **Confirm the rest** when you pay the remainder.
+
+## 4️⃣ Turn on notifications 🔔
+Tap **Turn on** → **Allow**.
+
+**Why it helps:**
+- 📅 A reminder on the **1st, 5th, 8th and 10th**, **only if you haven't paid**.
+- ✅ An instant message when your **payment is received**.
+- 🔕 No spam. Reminders **stop as soon as you pay or confirm**.
+
+Tapped "Block" by mistake? Phone **Settings → Notifications → Chrome / CareFund → Allow**.
+
+## 5️⃣ Good to know
+- 📊 **My payments:** your history. **Donors:** who has paid this month. **Fund history:** money in and out.
+- 🔒 Other members see only your **name and amount**, never your phone or email.
+- 📧 **Keep the receipt emails.** They are your proof of payment.
+- 🔑 **Forgot your password?** Message the admin.
+- ❓ **Anything wrong?** Message the admin.
