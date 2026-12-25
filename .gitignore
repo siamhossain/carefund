@@ -46,4 +46,5 @@ next-env.d.ts
 # Private notes (not for GitHub)
 /docs/CODE-STRUCTURE.md
 /docs/DATABASE.md
+/docs/COMMANDS.md
 /PLAN.md
