@@ -27,6 +27,7 @@
 2. Open CareFund and tap **Confirm my donation**.
 3. The admin checks it. You get a **"Payment received" email** (your receipt) ✓
 4. Paid only part? Tap **Confirm the rest** when you pay the remainder.
+5. Tapped by mistake? Tap **Cancel it** under the message (only before the admin checks it).
 
 ## 4️⃣ Turn on notifications 🔔
 Tap **Turn on** → **Allow**.
