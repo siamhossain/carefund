@@ -53,7 +53,7 @@ export function InstallApp() {
   };
 
   return (
-    <div className="glass mb-4 flex items-center gap-3 p-4">
+    <div className="glass flex items-center gap-3 p-4">
       <Image src="/icon-192.png" alt="" width={40} height={40} className="size-10 shrink-0 rounded-xl" />
       <div className="min-w-0 flex-1">
         <div className="text-sm font-semibold">Install CareFund</div>

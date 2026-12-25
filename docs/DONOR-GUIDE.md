@@ -12,7 +12,7 @@
 
 ## 2️⃣ Install the app (30 seconds)
 **Android (Chrome)**
-1. Sign in. At the top of your home page you'll see a box: **"Install CareFund"**.
+1. Sign in. On your home page, **below the 3 buttons** (My payments, Donors, Fund history), you'll see a box: **"Install CareFund"**.
 2. Tap its **Install** button, then **Install** again.
 - No box? Tap the **three dots ⋮** at the **top-right corner of Chrome** → **Install app** (or **Add to Home screen**).
 

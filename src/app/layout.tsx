@@ -6,7 +6,8 @@ import "./globals.css";
 // Body text, headings/numbers, and a Bangla fallback so Bengali names render well.
 const body = Plus_Jakarta_Sans({ variable: "--font-sans", subsets: ["latin"] });
 const display = Sora({ variable: "--font-display", subsets: ["latin"] });
-const bangla = Hind_Siliguri({ variable: "--font-bangla", subsets: ["bengali"], weight: ["400", "500", "600"] });
+// Only Bengali characters use this font, so don't make every page download it up front.
+const bangla = Hind_Siliguri({ variable: "--font-bangla", subsets: ["bengali"], weight: ["400", "500", "600"], preload: false });
 
 export const metadata: Metadata = {
   title: "CareFund",

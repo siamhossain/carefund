@@ -43,12 +43,8 @@ export default async function DonorHome() {
         <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Hello, {user.name.split(" ")[0]} 👋</h1>
       </div>
 
-      <InstallApp />
-
       {/* Your donation this month */}
       {thisMonth ? <ThisMonth month={thisMonth} /> : <p className="glass p-4 text-sm">No donation is due this month.</p>}
-
-      {process.env.VAPID_PUBLIC_KEY && <NotificationToggle publicKey={process.env.VAPID_PUBLIC_KEY} />}
 
       {/* Shortcuts, like app icons */}
       <nav aria-label="Donor menu" className="mt-4 grid grid-cols-3 gap-3">
@@ -64,6 +60,12 @@ export default async function DonorHome() {
           </Link>
         ))}
       </nav>
+
+      {/* Shown only after the page loads (browser checks), so they sit below the tiles: nothing visible jumps. */}
+      <div className="mt-4 grid gap-4 empty:hidden">
+        <InstallApp />
+        {process.env.VAPID_PUBLIC_KEY && <NotificationToggle publicKey={process.env.VAPID_PUBLIC_KEY} />}
+      </div>
 
       {/* The fund, same cards the admin sees */}
       <h2 className="mt-7 mb-3 text-sm font-semibold tracking-wide text-muted-foreground uppercase">The fund</h2>

@@ -87,7 +87,7 @@ export function NotificationToggle({ publicKey }: { publicKey: string }) {
 
   if (state === "on") {
     return (
-      <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <BellRing className="size-4 text-teal-300" />
         <span>Notifications are on for this phone.</span>
         <button type="button" onClick={turnOff} className="ml-auto text-xs font-medium underline-offset-4 hover:text-foreground hover:underline">
@@ -99,7 +99,7 @@ export function NotificationToggle({ publicKey }: { publicKey: string }) {
 
   if (state === "blocked") {
     return (
-      <div className="glass mt-4 flex items-start gap-3 p-4">
+      <div className="glass flex items-start gap-3 p-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink/5 text-muted-foreground ring-1 ring-ink/10">
           <BellOff className="size-5" />
         </span>
@@ -114,7 +114,7 @@ export function NotificationToggle({ publicKey }: { publicKey: string }) {
   }
 
   return (
-    <div className="glass mt-4 grid gap-2 p-4">
+    <div className="glass grid gap-2 p-4">
       <div className="flex items-center gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-400/12 text-teal-300 ring-1 ring-teal-300/30">
           <Bell className="size-5" />
