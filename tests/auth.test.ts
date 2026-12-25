@@ -92,10 +92,11 @@ describe("email verification", () => {
     expect(link).not.toBe("");
 
     // Signing in first is refused, and a fresh link is sent.
-    const early = await post("/sign-in/email", { email: "dina@example.test", password: PASSWORD, callbackURL: "/email-verified" }, "192.0.2.21");
+    const early = await post("/sign-in/email", { email: "dina@example.test", password: PASSWORD }, "192.0.2.21");
     expect(early.status).toBe(403);
     expect((await early.json()).code).toBe("EMAIL_NOT_VERIFIED");
     expect(outbox).toHaveLength(2);
+    expect(decodeURIComponent(linkIn(outbox[1].text))).toContain("callbackURL=/email-verified");
     expect(await testDb.session.count()).toBe(0);
 
     // A wrong password does not trigger a resend.
@@ -108,13 +109,51 @@ describe("email verification", () => {
     expect(open.headers.get("location")).not.toContain("error");
     expect((await testDb.user.findUniqueOrThrow({ where: { email: "dina@example.test" } })).emailVerified).toBe(true);
 
-    expect((await post("/sign-in/email", { email: "dina@example.test", password: PASSWORD }, "192.0.2.23")).status).toBe(200);
+    const ok = await post("/sign-in/email", { email: "dina@example.test", password: PASSWORD }, "192.0.2.23");
+    expect(ok.status).toBe(200);
+    expect((await ok.json()).redirect).toBe(false); // the form then goes to the dashboard, not a callback page
   });
 
   it("redirects a broken link with an error", async () => {
     const res = await auth.handler(new Request(`${BASE}/api/auth/verify-email?token=nope&callbackURL=/email-verified`));
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toMatch(/\/email-verified\?error=/);
+  });
+});
+
+describe("sign in with a mobile number", () => {
+  async function verifiedDonor(phone = "01812345678") {
+    await post("/sign-up/email", { name: "Dina", email: "dina@example.test", password: PASSWORD, phone, proposedAmount: "500" }, "192.0.2.30");
+    await testDb.user.update({ where: { email: "dina@example.test" }, data: { emailVerified: true } });
+  }
+
+  it("signs in with the mobile number in any common format", async () => {
+    await verifiedDonor();
+    for (const [i, typed] of ["01812345678", "+880 1812-345678", " 8801812345678 "].entries()) {
+      const res = await post("/sign-in/email", { email: typed, password: PASSWORD }, `192.0.2.4${i}`);
+      expect(res.status).toBe(200);
+      expect((await res.json()).user.email).toBe("dina@example.test");
+    }
+  });
+
+  it("refuses a wrong password, an unknown number and a number shared by two accounts", async () => {
+    await verifiedDonor();
+    expect((await post("/sign-in/email", { email: "01812345678", password: "wrong password!" }, "192.0.2.50")).status).toBe(401);
+    expect((await post("/sign-in/email", { email: "01999999999", password: PASSWORD }, "192.0.2.51")).status).toBe(401);
+    await createAdmin(testDb, { name: "A", email: "a@example.test", password: PASSWORD });
+    await testDb.user.update({ where: { email: "a@example.test" }, data: { phone: "01812345678" } }); // older data
+    expect((await post("/sign-in/email", { email: "01812345678", password: PASSWORD }, "192.0.2.52")).status).toBe(401);
+    expect(await testDb.session.count()).toBe(0);
+  });
+
+  it("won't register a mobile number that is already used", async () => {
+    await verifiedDonor();
+    const res = await post("/sign-up/email", {
+      name: "Other", email: "other@example.test", password: PASSWORD, phone: "+8801812345678", proposedAmount: "500",
+    }, "192.0.2.53");
+    expect(res.status).toBe(400);
+    expect((await res.json()).message).toMatch(/already registered/);
+    expect(await testDb.user.count({ where: { email: "other@example.test" } })).toBe(0);
   });
 });
 

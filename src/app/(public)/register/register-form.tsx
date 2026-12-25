@@ -14,7 +14,7 @@ import { fieldErrors, registrationSchema } from "@/lib/validation/users";
 const fields = [
   { name: "name", label: "Full name", type: "text", autoComplete: "name" },
   { name: "email", label: "Email", type: "email", autoComplete: "email" },
-  { name: "phone", label: "Mobile number", type: "tel", autoComplete: "tel", placeholder: "01712345678" },
+  { name: "phone", label: "Mobile number", type: "tel", autoComplete: "tel", placeholder: "01XXXXXXXXX" },
   { name: "proposedAmount", label: "Monthly amount you plan to give (৳)", type: "text", inputMode: "decimal", placeholder: "1000" },
   { name: "password", label: `Password (at least ${MIN_PASSWORD_LENGTH} characters)`, type: "password", autoComplete: "new-password" },
 ] as const;

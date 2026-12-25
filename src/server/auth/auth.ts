@@ -2,11 +2,11 @@ import "server-only";
 
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth-rules";
-import { amountSchema, nameSchema, phoneSchema } from "@/lib/validation/users";
+import { amountSchema, isBdMobile, nameSchema, normalizePhone, phoneSchema } from "@/lib/validation/users";
 import { db } from "@/server/db";
 import { sendEmail } from "@/server/email";
 import { passwordChangedEmail, resetPasswordEmail } from "@/server/emails/password";
@@ -62,7 +62,10 @@ export const auth = betterAuth({
     autoSignInAfterVerification: false,
     expiresIn: 60 * 60 * 24, // 24 hours
     sendVerificationEmail: async ({ user, url }) => {
-      await sendEmail({ to: user.email, toName: user.name, ...verificationEmail(user.name, url) });
+      // Links re-sent from a sign-in attempt carry no callbackURL ("/"); land them on the confirmation page too.
+      const link = new URL(url);
+      if ((link.searchParams.get("callbackURL") ?? "/") === "/") link.searchParams.set("callbackURL", "/email-verified");
+      await sendEmail({ to: user.email, toName: user.name, ...verificationEmail(user.name, link.toString()) });
     },
   },
 
@@ -104,6 +107,24 @@ export const auth = betterAuth({
     },
   },
 
+  hooks: {
+    // Sign in with a mobile number too: the form sends it in the `email` field, and here it is
+    // swapped for that donor's email before the normal email + password check (same rate limit).
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-in/email") return;
+      const typed = String(ctx.body?.email ?? "").trim();
+      if (typed.includes("@")) return;
+      const phone = normalizePhone(typed);
+      if (!isBdMobile(phone)) return; // not an email or a mobile number: Better Auth rejects it
+      const users = await db.user.findMany({ where: { phone }, select: { email: true }, take: 2 });
+      // Unknown number, or (older data) shared by two accounts: same answer as a wrong password.
+      if (users.length !== 1) {
+        throw new APIError("UNAUTHORIZED", { message: "Invalid email or password", code: "INVALID_EMAIL_OR_PASSWORD" });
+      }
+      return { context: { body: { ...ctx.body, email: users[0].email } } };
+    }),
+  },
+
   databaseHooks: {
     user: {
       create: {
@@ -115,6 +136,10 @@ export const auth = betterAuth({
           const problem = [name, phone, amount].find((r) => !r.success);
           if (problem && !problem.success) {
             throw new APIError("BAD_REQUEST", { message: problem.error.issues[0].message });
+          }
+          // The mobile number signs in too, so it must belong to one account only.
+          if (await db.user.findFirst({ where: { phone: phone.data }, select: { id: true } })) {
+            throw new APIError("BAD_REQUEST", { message: "This mobile number is already registered. Sign in instead." });
           }
           return {
             data: {

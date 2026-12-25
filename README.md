@@ -19,6 +19,8 @@ Prisma 7 · Better Auth · Zod · Brevo (email) · Web Push · Vitest (against a
 ### Registration and sign-in
 - **Self-registration** (`/register`): name, email, mobile number (Bangladesh format, normalized),
   proposed monthly amount, password (at least 8 characters).
+- **Sign in with email or mobile number**: the sign-in field takes either (`+880 1712-345678`,
+  `8801712345678` and `01712345678` all work). A mobile number can be registered to one account only.
 - **Email verification**: a "Confirm my email" link (valid 24 hours) is emailed on sign-up. Sign-in
   is blocked until it's clicked, and a fresh link is sent automatically when an unverified user
   tries to sign in. The `/email-verified` page confirms success or offers a new link when one has

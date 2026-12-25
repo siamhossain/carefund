@@ -15,7 +15,7 @@ function messageFor(error: { status: number; code?: string; message?: string }):
     return "Please confirm your email first. We just sent you a new link (check your spam folder too).";
   }
   if (error.status === 403) return error.message || "This account cannot sign in.";
-  if (error.status === 401 || error.status === 400) return "Invalid email or password.";
+  if (error.status === 401 || error.status === 400) return "Invalid email, mobile number or password.";
   return "Sign-in failed. Please try again.";
 }
 
@@ -32,7 +32,8 @@ export function LoginForm() {
       const { error } = await authClient.signIn.email({
         email: String(form.get("email") ?? ""),
         password: String(form.get("password") ?? ""),
-        callbackURL: "/email-verified", // where the confirm link (re)sent on this attempt leads
+        // No callbackURL: with one, a successful sign-in redirects there instead of to the dashboard.
+        // The confirm link re-sent on an unverified attempt still leads to /email-verified (auth.ts).
       });
       if (error) {
         setError(messageFor(error));
@@ -46,8 +47,8 @@ export function LoginForm() {
   return (
     <form onSubmit={onSubmit} className="grid gap-4">
       <div className="grid gap-2">
-        <Label htmlFor="email">Email</Label>
-        <Input id="email" name="email" type="email" autoComplete="email" required />
+        <Label htmlFor="email">Email or mobile number</Label>
+        <Input id="email" name="email" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="you@example.com or 01XXXXXXXXX" required />
       </div>
       <div className="grid gap-2">
         <div className="flex items-center justify-between">

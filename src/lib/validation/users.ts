@@ -11,10 +11,13 @@ export function normalizePhone(input: string): string {
   return digits;
 }
 
+/** 11 digits starting with 013–019 (after normalizePhone). */
+export const isBdMobile = (v: string) => /^01[3-9]\d{8}$/.test(v);
+
 export const phoneSchema = z
   .string()
   .transform(normalizePhone)
-  .refine((v) => /^01[3-9]\d{8}$/.test(v), "Enter a Bangladeshi mobile number, e.g. 01712345678");
+  .refine(isBdMobile, "Enter a Bangladeshi mobile number: 11 digits starting with 01");
 
 export const amountSchema = z.string().transform((value, ctx) => {
   const amount = normalizeMoney(value);

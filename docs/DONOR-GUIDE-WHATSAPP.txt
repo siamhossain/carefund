@@ -5,7 +5,7 @@
 • Open the link in *Chrome* (Android) or *Safari* (iPhone)
 • Tap *Register*. Enter your name, email, mobile and monthly amount
 • Open your email and tap *Confirm my email* (not there? check *Spam* and mark *Not spam*)
-• Wait for admin *approval*, then *Sign in*
+• Wait for admin *approval*, then *Sign in* with your *email or mobile number*
 
 2️⃣ *Install the app (30 sec)*
 *Android (Chrome)*
