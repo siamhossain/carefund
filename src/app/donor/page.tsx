@@ -1,4 +1,4 @@
-import { ChartColumn, ChevronRight, CircleCheck, Clock, HandHeart, Info, ReceiptText, Send, Users } from "lucide-react";
+import { ArrowRight, ChartColumn, ChevronRight, CircleCheck, Clock, HandHeart, Info, ReceiptText, Send, Users } from "lucide-react";
 import Link from "next/link";
 
 import { ActionButton } from "@/components/action-button";
@@ -132,8 +132,13 @@ function ThisMonth({ month }: { month: DonorMonth }) {
                 label={partly ? `Confirm the rest (${t(due)})` : `Confirm my ${name} donation`}
                 pendingLabel="Sending…"
                 size="lg"
-                icon={<CircleCheck className="size-5" />}
-                className="h-auto min-h-12 w-full whitespace-normal bg-white px-3 py-2.5 text-center text-base leading-snug font-semibold text-[#0F766E] shadow-lg ring-4 ring-white/25 hover:bg-white/90 hover:brightness-100"
+                icon={
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#0F766E] text-white shadow-sm">
+                    <CircleCheck className="size-[18px]" />
+                  </span>
+                }
+                trailingIcon={<ArrowRight className="size-5 shrink-0 transition-transform group-hover/button:translate-x-1" />}
+                className="cta-glow h-auto min-h-14 w-full justify-start gap-3 rounded-2xl whitespace-normal bg-white py-2.5 pr-4 pl-2.5 text-left text-base leading-snug font-bold text-[#0F766E] hover:bg-white hover:brightness-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
                 messageClassName="text-white/90"
               />
             </div>
