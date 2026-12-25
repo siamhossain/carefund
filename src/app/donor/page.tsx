@@ -133,7 +133,7 @@ function ThisMonth({ month }: { month: DonorMonth }) {
                 pendingLabel="Sending…"
                 size="lg"
                 icon={<CircleCheck className="size-5" />}
-                className="h-12 w-full bg-white text-base font-semibold text-[#0F766E] shadow-lg ring-4 ring-white/25 hover:bg-white/90 hover:brightness-100"
+                className="h-auto min-h-12 w-full whitespace-normal bg-white px-3 py-2.5 text-center text-base leading-snug font-semibold text-[#0F766E] shadow-lg ring-4 ring-white/25 hover:bg-white/90 hover:brightness-100"
                 messageClassName="text-white/90"
               />
             </div>
