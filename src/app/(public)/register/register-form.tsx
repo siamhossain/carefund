@@ -4,6 +4,7 @@ import { MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 
+import { PasswordInput } from "@/components/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,10 +13,10 @@ import { MIN_PASSWORD_LENGTH } from "@/lib/auth-rules";
 import { fieldErrors, registrationSchema } from "@/lib/validation/users";
 
 const fields = [
-  { name: "name", label: "Full name", type: "text", autoComplete: "name" },
-  { name: "email", label: "Email", type: "email", autoComplete: "email" },
+  { name: "name", label: "Full name", type: "text", autoComplete: "name", placeholder: "Your full name" },
+  { name: "email", label: "Email", type: "email", autoComplete: "email", placeholder: "you@example.com" },
   { name: "phone", label: "Mobile number", type: "tel", autoComplete: "tel", placeholder: "01XXXXXXXXX" },
-  { name: "proposedAmount", label: "Monthly amount you plan to give (৳)", type: "text", inputMode: "decimal", placeholder: "1000" },
+  { name: "proposedAmount", label: "Monthly amount you plan to give (৳)", type: "text", inputMode: "decimal", placeholder: "e.g. 1000" },
   { name: "password", label: `Password (at least ${MIN_PASSWORD_LENGTH} characters)`, type: "password", autoComplete: "new-password" },
 ] as const;
 
@@ -64,7 +65,11 @@ export function RegisterForm() {
       {fields.map(({ name, label, ...input }) => (
         <div key={name} className="grid gap-2">
           <Label htmlFor={name}>{label}</Label>
-          <Input id={name} name={name} required aria-invalid={!!errors[name]} {...input} />
+          {input.type === "password" ? (
+            <PasswordInput id={name} name={name} required aria-invalid={!!errors[name]} autoComplete={input.autoComplete} />
+          ) : (
+            <Input id={name} name={name} required aria-invalid={!!errors[name]} {...input} />
+          )}
           {errors[name] && <p className="text-sm text-destructive">{errors[name]}</p>}
         </div>
       ))}
