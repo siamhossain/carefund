@@ -9,6 +9,7 @@ import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth-rules";
 import { amountSchema, nameSchema, phoneSchema } from "@/lib/validation/users";
 import { db } from "@/server/db";
 import { sendEmail } from "@/server/email";
+import { passwordChangedEmail, resetPasswordEmail } from "@/server/emails/password";
 import { verificationEmail } from "@/server/emails/verification";
 
 /**
@@ -35,6 +36,24 @@ export const auth = betterAuth({
     autoSignIn: false,
     // No sign-in until the email link is clicked; then the admin approval step follows as before.
     requireEmailVerification: true,
+
+    // "Forgot password?": a single-use link valid for 1 hour, sent by email.
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true, // sign out every device, so an old password stops working
+    sendResetPassword: async ({ user, url }) => {
+      await sendEmail({ to: user.email, toName: user.name, ...resetPasswordEmail(user.name, url) });
+    },
+    onPasswordReset: async ({ user }) => {
+      // Opening the emailed link proves the address works, so an unconfirmed email counts as confirmed.
+      await db.user.update({ where: { id: user.id }, data: { emailVerified: true } });
+      await db.auditLog.create({
+        data: { actorId: user.id, action: "PASSWORD_RESET", entityType: "User", entityId: user.id, reason: "Reset by the user with an emailed link" },
+      });
+      // A notice so the owner learns about a change they didn't make. Never fail the reset over it.
+      await sendEmail({ to: user.email, toName: user.name, ...passwordChangedEmail(user.name) }).catch((err) =>
+        console.error(`[password changed email] user ${user.id}:`, err),
+      );
+    },
   },
 
   emailVerification: {
@@ -80,6 +99,8 @@ export const auth = betterAuth({
       "/sign-in/email": { window: 60, max: 5 },
       "/sign-up/email": { window: 60 * 60, max: 5 },
       "/send-verification-email": { window: 60 * 10, max: 3 },
+      "/request-password-reset": { window: 60 * 10, max: 3 },
+      "/reset-password": { window: 60 * 10, max: 10 },
     },
   },
 

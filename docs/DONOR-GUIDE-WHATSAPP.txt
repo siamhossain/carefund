@@ -34,4 +34,5 @@ _Tapped Block by mistake? Settings → Notifications → Chrome / CareFund → A
 📊 *My payments*: your history · *Donors*: who has paid · *Fund history*: money in and out
 🔒 Others see only your *name and amount*, never your phone or email
 📧 *Keep the receipt emails.* They are your proof of payment
-🔑 Forgot your password, or anything wrong? *Message the admin*
+🔑 Forgot your password? On the sign-in page tap *Forgot password?* and open the link we email you (works for 1 hour)
+❓ Anything wrong? *Message the admin*

@@ -42,5 +42,5 @@ Tapped "Block" by mistake? Phone **Settings → Notifications → Chrome / CareF
 - 📊 **My payments:** your history. **Donors:** who has paid this month. **Fund history:** money in and out.
 - 🔒 Other members see only your **name and amount**, never your phone or email.
 - 📧 **Keep the receipt emails.** They are your proof of payment.
-- 🔑 **Forgot your password?** Message the admin.
+- 🔑 **Forgot your password?** On the sign-in page tap **Forgot password?**, enter your email, and open the link we send (works for 1 hour).
 - ❓ **Anything wrong?** Message the admin.

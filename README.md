@@ -25,7 +25,12 @@ Prisma 7 · Better Auth · Zod · Brevo (email) · Web Push · Vitest (against a
   expired. Resends are rate-limited.
 - **Admin approval**: new donors wait on a "pending" page until an admin approves them. Rejected
   donors see a "not approved" page.
-- **Rate limiting**, stored in Postgres: sign-ins, sign-ups and verification emails per client.
+- **Forgot password**: "Forgot password?" on the sign-in page emails a single-use link valid for
+  **1 hour**. Setting a new password signs the user out on every device, sends a "Your password was
+  changed" security email, and is recorded in the audit log. The reply never reveals whether an
+  email is registered. An admin can still reset a password from the terminal.
+- **Rate limiting**, stored in Postgres: sign-ins, sign-ups, verification emails and password-reset
+  requests per client.
 - Admin accounts can only be created from the terminal (`npm run admin:create`).
 
 ### Donor app
@@ -173,7 +178,6 @@ npm run db:seed                # WIPES carefund_dev and fills it with fictional 
 
 ## Known limitations
 
-- No self-service "forgot password". An admin runs `npm run user:reset-password`.
 - A deactivated donor can't be reactivated from the app yet ([docs/EXERCISE.md](docs/EXERCISE.md)).
 - Credit isn't applied automatically and can't be put toward a future month.
 - Months are created for the current month only. A month in which no dashboard was opened and no
