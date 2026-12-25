@@ -37,6 +37,8 @@ Prisma 7 · Better Auth · Zod · Brevo (email) · Web Push · Vitest (against a
 - **Home**:
   - this month's donation card (amount due, paid, progress, status);
   - **Confirm my donation**, and after a part payment, **Confirm the rest**;
+  - **Sent by mistake? Cancel it**: while a confirmation is still waiting, the donor can cancel it
+    (asks first, audit-logged). Once the admin has checked it, it can't be cancelled;
   - shortcuts to My payments, Donors and Fund history;
   - fund balances.
 - **My payments**: every month (due, paid, status) and every receipt.

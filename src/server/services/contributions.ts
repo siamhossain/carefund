@@ -127,3 +127,24 @@ export async function confirmDonation(db: Db, userId: string, now = new Date()) 
     throw err;
   }
 }
+
+/**
+ * Donor "Sent by mistake? Cancel it": removes their own PENDING confirmation for the current month.
+ * Only while it is still PENDING; once an admin has verified or rejected it, it stays.
+ */
+export async function cancelConfirmation(db: Db, userId: string, now = new Date()) {
+  const period = currentPeriod(now);
+  return db.$transaction(async (tx) => {
+    const pending = await tx.donationConfirmation.findFirst({ where: { userId, period, status: "PENDING" } });
+    if (!pending) throw new ServiceError("Already checked by the admin, so it can't be cancelled.");
+    // Conditional delete: if an admin reviewed it a moment ago, nothing matches and we stop.
+    const { count } = await tx.donationConfirmation.deleteMany({ where: { id: pending.id, status: "PENDING" } });
+    if (count === 0) throw new ServiceError("Already checked by the admin, so it can't be cancelled.");
+    await tx.auditLog.create({
+      data: {
+        actorId: userId, action: "DONATION_CONFIRMATION_CANCELLED", entityType: "DonationConfirmation",
+        entityId: pending.id, before: { period: formatPeriod(period), submittedAt: pending.submittedAt.toISOString() },
+      },
+    });
+  });
+}

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireActiveDonor, requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { runReminders } from "@/server/reminders";
-import { confirmDonation, generateMonth } from "@/server/services/contributions";
+import { cancelConfirmation, confirmDonation, generateMonth } from "@/server/services/contributions";
 
 import { type ActionState, failure } from "./shared";
 
@@ -18,6 +18,18 @@ export async function confirmDonationAction(): Promise<ActionState> {
   }
   revalidatePath("/donor");
   return { ok: true, message: "Thanks! An admin will verify your donation." };
+}
+
+export async function cancelConfirmationAction(): Promise<ActionState> {
+  const { user } = await requireActiveDonor();
+  try {
+    await cancelConfirmation(db, user.id);
+  } catch (err) {
+    return failure(err);
+  }
+  revalidatePath("/donor");
+  revalidatePath("/admin");
+  return { ok: true, message: "Cancelled. Confirm again after you pay." };
 }
 
 export async function generateMonthAction(): Promise<ActionState> {

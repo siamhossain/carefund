@@ -34,7 +34,7 @@ const ACCOUNT_TYPES = {
 } as const;
 
 const ACTION_TONE: Record<string, string> = {
-  CONFIRMATION_VERIFIED: "bg-green-400", RECEIPT_RECORDED: "bg-green-400", DONATION_CONFIRMED: "bg-sky-400",
+  CONFIRMATION_VERIFIED: "bg-green-400", RECEIPT_RECORDED: "bg-green-400", DONATION_CONFIRMED: "bg-sky-400", DONATION_CONFIRMATION_CANCELLED: "bg-amber-400",
   EXPENSE_RECORDED: "bg-blue-400", TRANSFER_RECORDED: "bg-blue-400", USER_APPROVED: "bg-teal-300",
 };
 

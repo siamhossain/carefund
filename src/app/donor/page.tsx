@@ -16,6 +16,8 @@ import { db } from "@/server/db";
 import { type DonorMonth, donorMonths, generateMonth } from "@/server/services/contributions";
 import { fundSummary } from "@/server/services/reports";
 
+import { CancelConfirmation } from "./cancel-confirmation";
+
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
 
@@ -108,9 +110,12 @@ function ThisMonth({ month }: { month: DonorMonth }) {
             Thank you! Your {name} donation is complete.
           </Note>
         ) : c?.status === "PENDING" ? (
-          <Note tone="bg-amber-400/10 text-amber-300 ring-amber-400/25" icon={Clock}>
-            Confirmation sent. The admin will check your payment and mark {name} as paid. Nothing else to do.
-          </Note>
+          <>
+            <Note tone="bg-amber-400/10 text-amber-300 ring-amber-400/25" icon={Clock}>
+              Confirmation sent. The admin will check your payment and mark {name} as paid. Nothing else to do.
+            </Note>
+            <CancelConfirmation month={name} />
+          </>
         ) : (
           <div className="bg-brand rounded-2xl p-4 text-white shadow-md">
             <p className="flex items-center gap-2 font-semibold">

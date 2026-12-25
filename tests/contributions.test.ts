@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { currentPeriod } from "@/lib/period";
-import { confirmDonation, donorMonths, generateMonth } from "@/server/services/contributions";
+import { cancelConfirmation, confirmDonation, donorMonths, generateMonth } from "@/server/services/contributions";
 
 import { makeUser, resetDb, testDb } from "./helpers/db";
 
@@ -113,5 +113,36 @@ describe("confirmDonation", () => {
     await confirmDonation(testDb, "a@x.test");
     expect((await donorMonths(testDb, "a@x.test"))[0].confirmation?.status).toBe("PENDING");
     expect(await testDb.donationConfirmation.count()).toBe(2);
+  });
+});
+
+describe("cancelConfirmation", () => {
+  it("removes the donor's pending confirmation, audited, so they can confirm again", async () => {
+    await donor("a@x.test", { approvedAt: new Date("2026-01-01T00:00:00Z") });
+    await confirmDonation(testDb, "a@x.test");
+    await cancelConfirmation(testDb, "a@x.test");
+    expect((await donorMonths(testDb, "a@x.test"))[0].confirmation).toBeNull();
+    expect(await testDb.auditLog.count({ where: { action: "DONATION_CONFIRMATION_CANCELLED", actorId: "a@x.test" } })).toBe(1);
+    await expect(confirmDonation(testDb, "a@x.test")).resolves.toBeTruthy();
+  });
+
+  it("refuses once the admin has reviewed it", async () => {
+    await donor("a@x.test", { approvedAt: new Date("2026-01-01T00:00:00Z") });
+    await donor("admin@x.test");
+    const c = await confirmDonation(testDb, "a@x.test");
+    await testDb.donationConfirmation.update({
+      where: { id: c.id },
+      data: { status: "REJECTED", rejectReason: "No payment found", reviewedAt: new Date(), reviewedById: "admin@x.test" },
+    });
+    await expect(cancelConfirmation(testDb, "a@x.test")).rejects.toThrow(/Already checked/);
+    expect(await testDb.donationConfirmation.count()).toBe(1);
+  });
+
+  it("only touches the donor's own confirmation", async () => {
+    await donor("a@x.test", { approvedAt: new Date("2026-01-01T00:00:00Z") });
+    await donor("b@x.test", { approvedAt: new Date("2026-01-01T00:00:00Z") });
+    await confirmDonation(testDb, "a@x.test");
+    await expect(cancelConfirmation(testDb, "b@x.test")).rejects.toThrow(/Already checked/);
+    expect(await testDb.donationConfirmation.count({ where: { userId: "a@x.test", status: "PENDING" } })).toBe(1);
   });
 });
