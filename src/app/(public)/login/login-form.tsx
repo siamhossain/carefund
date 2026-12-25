@@ -49,7 +49,7 @@ export function LoginForm() {
     <form onSubmit={onSubmit} className="grid gap-4">
       <div className="grid gap-2">
         <Label htmlFor="email">Email or Mobile number</Label>
-        <Input id="email" name="email" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Your email or Mobile number" required />
+        <Input id="email" name="email" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} className="placeholder:text-sm" placeholder={"you@example.com\u00A0\u00A0or\u00A0\u00A001XXXXXXXXX"} required />
       </div>
       <div className="grid gap-2">
         <div className="flex items-center justify-between">
