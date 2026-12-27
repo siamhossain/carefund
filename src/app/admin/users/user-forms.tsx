@@ -24,7 +24,7 @@ function Feedback({ state }: { state: ActionState }) {
   ) : null;
 }
 
-export function ApproveForm({ userId, proposedAmount }: { userId: string; proposedAmount: string }) {
+export function ApproveForm({ userId, proposedAmount, amountVaries }: { userId: string; proposedAmount: string; amountVaries: boolean }) {
   const [state, action, pending] = useActionState(approveUserAction, null);
   return (
     <form action={action} className="grid gap-1">
@@ -34,7 +34,7 @@ export function ApproveForm({ userId, proposedAmount }: { userId: string; propos
         <Button type="submit" size="sm" disabled={pending}>Approve</Button>
       </div>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="amountVaries" className="size-4 accent-[#0F766E]" />
+        <input type="checkbox" name="amountVaries" defaultChecked={amountVaries} className="size-4 accent-[#0F766E]" />
         Amount varies <span className="text-xs text-muted-foreground">(e.g. sends from abroad)</span>
       </label>
       <Feedback state={state} />

@@ -30,6 +30,41 @@ describe("registration", () => {
     expect(user.proposedAmount?.toString()).toBe("1500.5");
   });
 
+  it("stores the donor's 'amount may change' request, off unless they ticked it", async () => {
+    const phone = "01712345678";
+    expect((await signUp({ phone, proposedAmount: "2000", amountVaries: true })).status).toBe(200);
+    expect((await signUp({ email: "b@example.test", phone: "01812345678", proposedAmount: "2000" })).status).toBe(200);
+    const saved = await testDb.user.findMany({ orderBy: { email: "asc" }, select: { amountVaries: true, status: true } });
+    expect(saved).toEqual([
+      { amountVaries: false, status: "PENDING_APPROVAL" },
+      { amountVaries: true, status: "PENDING_APPROVAL" },
+    ]);
+  });
+
+  it("lets the admin untick the request when approving", async () => {
+    await signUp({ phone: "01712345678", proposedAmount: "2000", amountVaries: true });
+    const u = await testDb.user.update({ where: { email: "rina@example.test" }, data: { emailVerified: true } });
+    const boss = await makeUser({ role: "ADMIN" });
+    await approveUser(testDb, boss.id, u.id, "2000.00", false);
+    expect(await testDb.user.findUnique({ where: { id: u.id } })).toMatchObject({ status: "ACTIVE", amountVaries: false });
+  });
+
+  it("gives a signed-in donor no way to change it themselves", async () => {
+    await signUp({ phone: "01712345678", proposedAmount: "2000" });
+    await testDb.user.update({ where: { email: "rina@example.test" }, data: { emailVerified: true, status: "ACTIVE" } });
+    const call = (path: string, body: unknown, cookie = "") =>
+      auth.handler(new Request(`${BASE}/api/auth${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: BASE, cookie, "x-forwarded-for": `198.51.100.${++ip}` },
+        body: JSON.stringify(body),
+      }));
+    const login = await call("/sign-in/email", { email: "rina@example.test", password: PASSWORD });
+    expect(login.status).toBe(200);
+    const res = await call("/update-user", { amountVaries: true, phone: "01999999999" }, login.headers.get("set-cookie") ?? "");
+    expect(res.status).toBe(404);
+    expect(await testDb.user.findUnique({ where: { email: "rina@example.test" } })).toMatchObject({ amountVaries: false, phone: "01712345678" });
+  });
+
   it("does not return phone or amount in the sign-up response", async () => {
     const body = await (await signUp({ phone: "01712345678", proposedAmount: "1000" })).json();
     expect(body.user).not.toHaveProperty("phone");

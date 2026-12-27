@@ -28,6 +28,10 @@ const authDb = db.$extends({
 export const auth = betterAuth({
   database: prismaAdapter(authDb as unknown as typeof db, { provider: "postgresql" }),
 
+  // Profile changes go through the admin. Left open, a signed-in donor could call this directly to
+  // set `amountVaries` (clearing their own dues) or take another donor's mobile number.
+  disabledPaths: ["/update-user"],
+
   emailAndPassword: {
     enabled: true,
     minPasswordLength: MIN_PASSWORD_LENGTH,
@@ -83,6 +87,8 @@ export const auth = betterAuth({
       // `returned: false` keeps them out of session responses.
       phone: { type: "string", required: false, input: true, returned: false },
       proposedAmount: { type: "string", required: false, input: true, returned: false },
+      // The donor's request on the form; it has no effect until an admin approves (and may untick) it.
+      amountVaries: { type: "boolean", required: false, input: true, returned: false },
     },
   },
 
@@ -147,6 +153,7 @@ export const auth = betterAuth({
               name: name.data,
               phone: phone.data,
               proposedAmount: amount.data,
+              amountVaries: user.amountVaries === true,
               role: "DONOR",
               status: "PENDING_APPROVAL",
             },

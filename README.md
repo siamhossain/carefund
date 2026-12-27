@@ -18,7 +18,8 @@ Prisma 7 · Better Auth · Zod · Brevo (email) · Web Push · Vitest (against a
 
 ### Registration and sign-in
 - **Self-registration** (`/register`): name, email, mobile number (Bangladesh format, normalized),
-  proposed monthly amount, password (at least 8 characters).
+  proposed monthly amount, password (at least 8 characters). An optional "My amount may change each
+  month" box asks for **Amount varies**; it has no effect until the admin approves it.
 - **Sign in with email or mobile number**: the sign-in field takes either (`+880 1712-345678`,
   `8801712345678` and `01712345678` all work). A mobile number can be registered to one account only.
 - **Email verification**: a "Confirm my email" link (valid 24 hours) is emailed on sign-up. Sign-in
@@ -80,9 +81,10 @@ Prisma 7 · Better Auth · Zod · Brevo (email) · Web Push · Vitest (against a
 - **Donors**:
   - pending registrations with an "Email confirmed / not confirmed" badge. Approval is only
     possible once the email is confirmed, and sets the monthly amount;
-  - **Amount varies** (tick at approval, or a switch on the donor's page): for donors with no fixed
-    amount, e.g. sending from abroad. Any payment settles the month and nothing is counted as due;
-    reminders carry no amount and stop after any payment;
+  - **Amount varies** (tick at approval, already ticked if the donor asked for it, or a switch on
+    the donor's page): for donors with no fixed amount, e.g. sending from abroad. Any payment
+    settles the month and nothing is counted as due; reminders carry no amount and stop after any
+    payment;
   - reject, deactivate, or delete (inactive or rejected donors only);
   - a full history page per donor with a month-range filter.
 - **Mobile**: a hamburger menu with a slide-in drawer.

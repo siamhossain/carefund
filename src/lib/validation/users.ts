@@ -32,11 +32,15 @@ export const nameSchema = z.string().trim().min(2, "Enter your full name").max(1
 
 export const reasonSchema = z.string().trim().min(3, "Give a short reason").max(500);
 
+/** A checkbox: "on" when ticked, absent when not. */
+const checkbox = z.literal("on").optional().transform((v) => v === "on");
+
 export const registrationSchema = z.object({
   name: nameSchema,
   email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email")),
   phone: phoneSchema,
   proposedAmount: amountSchema,
+  amountVaries: checkbox, // only a request: the admin decides at approval
   password: z
     .string()
     .min(MIN_PASSWORD_LENGTH, `At least ${MIN_PASSWORD_LENGTH} characters`)
@@ -46,7 +50,7 @@ export const registrationSchema = z.object({
 export const approveSchema = z.object({
   userId: z.string().min(1),
   defaultAmount: amountSchema,
-  amountVaries: z.literal("on").optional().transform((v) => v === "on"), // checkbox: absent when unticked
+  amountVaries: checkbox,
 });
 export const amountVariesSchema = z.object({
   userId: z.string().min(1),

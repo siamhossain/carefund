@@ -71,6 +71,15 @@ export function RegisterForm() {
             <Input id={name} name={name} required aria-invalid={!!errors[name]} {...input} />
           )}
           {errors[name] && <p className="text-sm text-destructive">{errors[name]}</p>}
+          {name === "proposedAmount" && (
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="amountVaries" className="mt-0.5 size-4 shrink-0 accent-[#0F766E]" />
+              <span>
+                My amount may change each month
+                <span className="block text-xs text-muted-foreground">For example, I send from abroad</span>
+              </span>
+            </label>
+          )}
         </div>
       ))}
       {errors.form && (

@@ -34,9 +34,9 @@ export default async function UsersPage() {
     <div className="grid gap-8">
       <Section title={`Waiting for approval (${pending.length})`} dot={STATUS.PENDING_APPROVAL.dot} empty="No pending registrations.">
         {pending.map((u) => (
-          <Row key={u.id} user={u} showEmailCheck detail={`Offered ${u.proposedAmount ? formatTaka(u.proposedAmount) : "—"} · registered ${date(u.createdAt)}`}>
+          <Row key={u.id} user={u} showEmailCheck detail={`Offered ${u.amountVaries ? "about " : ""}${u.proposedAmount ? formatTaka(u.proposedAmount) : "—"}${u.amountVaries ? " · says the amount may change" : ""} · registered ${date(u.createdAt)}`}>
             {u.emailVerified ? (
-              <ApproveForm userId={u.id} proposedAmount={u.proposedAmount?.toString() ?? ""} />
+              <ApproveForm userId={u.id} proposedAmount={u.proposedAmount?.toString() ?? ""} amountVaries={u.amountVaries} />
             ) : (
               <p className="max-w-56 self-center text-xs text-muted-foreground">
                 Approve after they confirm their email (we sent them a link).
@@ -107,7 +107,7 @@ function Row({
             <span className="size-1.5 rounded-full bg-current" />
             {st.label}
           </span>
-          {user.amountVaries && <VariesBadge />}
+          {user.amountVaries && user.status === "ACTIVE" && <VariesBadge />}
           {showEmailCheck && (
             user.emailVerified ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-green-400/15 px-2.5 py-0.5 text-xs font-medium text-green-300 ring-1 ring-green-400/30">
