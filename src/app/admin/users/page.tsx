@@ -1,6 +1,7 @@
 import { ChevronRight, MailCheck, MailQuestion } from "lucide-react";
 import Link from "next/link";
 
+import { VariesBadge } from "@/components/varies-badge";
 import { formatTaka } from "@/lib/money";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
@@ -20,7 +21,7 @@ export default async function UsersPage() {
     orderBy: [{ createdAt: "asc" }],
     select: {
       id: true, name: true, email: true, emailVerified: true, phone: true, status: true,
-      proposedAmount: true, defaultAmount: true, createdAt: true, approvedAt: true,
+      proposedAmount: true, defaultAmount: true, amountVaries: true, createdAt: true, approvedAt: true,
       _count: { select: { receipts: true, confirmations: true } },
     },
   });
@@ -48,7 +49,7 @@ export default async function UsersPage() {
 
       <Section title={`Active donors (${active.length})`} dot={STATUS.ACTIVE.dot} empty="No active donors yet.">
         {active.map((u) => (
-          <Row key={u.id} user={u} detail={`${u.defaultAmount ? formatTaka(u.defaultAmount) : "—"}/month · since ${date(u.approvedAt)}`}>
+          <Row key={u.id} user={u} detail={`${u.amountVaries ? "about " : ""}${u.defaultAmount ? formatTaka(u.defaultAmount) : "—"}/month · since ${date(u.approvedAt)}`}>
             <DeactivateForm userId={u.id} />
           </Row>
         ))}
@@ -91,7 +92,7 @@ function Section({ title, dot, empty, children }: { title: string; dot: string; 
 function Row({
   user, detail, showEmailCheck = false, children,
 }: {
-  user: { id: string; name: string; email: string; emailVerified: boolean; phone: string | null; status: Status };
+  user: { id: string; name: string; email: string; emailVerified: boolean; phone: string | null; status: Status; amountVaries: boolean };
   detail: string; showEmailCheck?: boolean; children?: React.ReactNode;
 }) {
   const st = STATUS[user.status];
@@ -106,6 +107,7 @@ function Row({
             <span className="size-1.5 rounded-full bg-current" />
             {st.label}
           </span>
+          {user.amountVaries && <VariesBadge />}
           {showEmailCheck && (
             user.emailVerified ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-green-400/15 px-2.5 py-0.5 text-xs font-medium text-green-300 ring-1 ring-green-400/30">

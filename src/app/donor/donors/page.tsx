@@ -11,6 +11,7 @@ import { addMonths, currentPeriod, formatPeriod, periodLabel } from "@/lib/perio
 import { periodSchema } from "@/lib/validation/receipts";
 import { requireActiveDonor } from "@/server/auth/guards";
 import { db } from "@/server/db";
+import { paidRatio } from "@/server/services/contributions";
 import { monthReport } from "@/server/services/reports";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
@@ -85,10 +86,10 @@ export default async function DonorsPage({ searchParams }: PageProps<"/donor/don
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-medium">{r.donor}{me && <span className="ml-2 text-xs text-teal-300">You</span>}</div>
                       <div className="text-xs text-muted-foreground tabular-nums">
-                        paid {t(r.paid)} of {t(r.expected)}{r.outstanding.gt(0) ? ` · due ${t(r.outstanding)}` : ""}
+                        {r.amountVaries ? (r.paid.gt(0) ? `paid ${t(r.paid)}` : "not paid yet") : `paid ${t(r.paid)} of ${t(r.expected)}`}{r.outstanding.gt(0) ? ` · due ${t(r.outstanding)}` : ""}
                       </div>
                     </div>
-                    <div className="hidden w-24 sm:block"><ProgressBar value={r.expected.gt(0) ? Number(r.paid.div(r.expected).toFixed(4)) : 1} /></div>
+                    <div className="hidden w-24 sm:block"><ProgressBar value={paidRatio(r)} /></div>
                     <StatusBadge status={r.status} />
                     <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
                   </Link>

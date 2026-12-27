@@ -62,6 +62,7 @@ model User {
   phone          String?
   proposedAmount Decimal?   @db.Decimal(12, 2) // what the donor offered at registration
   defaultAmount  Decimal?   @db.Decimal(12, 2) // set by admin on approval; snapshotted per month
+  amountVaries   Boolean    @default(false) // any payment settles the month (e.g. sent from abroad); snapshotted per month
   approvedAt     DateTime? // obligations start from the approval month (Asia/Dhaka)
 
   sessions      Session[]
@@ -136,6 +137,7 @@ model MonthlyContribution {
   user           User     @relation(fields: [userId], references: [id], onDelete: Restrict)
   period         DateTime @db.Date // first day of the month
   expectedAmount Decimal  @db.Decimal(12, 2) // snapshot of the donor's default at generation
+  amountVaries   Boolean  @default(false) // no fixed amount: expectedAmount follows what was paid, so nothing is ever due
   overrideReason String? // required when expectedAmount differs from the default
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt

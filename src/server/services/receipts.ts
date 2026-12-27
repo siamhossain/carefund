@@ -13,29 +13,36 @@ export type ReceiptInput = {
   reference?: string | null;
 };
 
-/** What is still owed on a month, from non-voided allocations. Caller must hold the row lock. */
-async function outstanding(tx: Tx, contributionId: string) {
+/** A month's target and live (non-voided) payments. Caller must hold the row lock. */
+async function monthState(tx: Tx, contributionId: string) {
   const c = await tx.monthlyContribution.findUniqueOrThrow({
     where: { id: contributionId },
-    select: { expectedAmount: true, allocations: { where: { receipt: { voidedAt: null } }, select: { amount: true } } },
+    select: { expectedAmount: true, amountVaries: true, allocations: { where: { receipt: { voidedAt: null } }, select: { amount: true } } },
   });
   const paid = c.allocations.reduce((s, a) => s.plus(a.amount), new Prisma.Decimal(0));
-  return Prisma.Decimal.max(c.expectedAmount.minus(paid), 0);
+  return { paid, amountVaries: c.amountVaries, outstanding: Prisma.Decimal.max(c.expectedAmount.minus(paid), 0) };
 }
+
+const lockMonth = (tx: Tx, id: string) => tx.$queryRaw`SELECT id FROM "MonthlyContribution" WHERE id = ${id} FOR UPDATE`;
 
 /**
  * Allocate up to `limit` of a receipt to a donor's month, capped at what is still owed.
+ * "Amount varies" months take all of it: their expected amount simply follows what was paid.
  * Locks the month row (FOR UPDATE) so concurrent payments cannot overpay it; the database
  * separately guarantees allocations never exceed the receipt. Returns the amount allocated.
  */
 async function allocate(tx: Tx, receiptId: string, contributionId: string, limit: Prisma.Decimal) {
-  await tx.$queryRaw`SELECT id FROM "MonthlyContribution" WHERE id = ${contributionId} FOR UPDATE`;
-  const amount = Prisma.Decimal.min(limit, await outstanding(tx, contributionId));
+  await lockMonth(tx, contributionId);
+  const month = await monthState(tx, contributionId);
+  const amount = month.amountVaries ? limit : Prisma.Decimal.min(limit, month.outstanding);
   if (amount.lte(0)) return new Prisma.Decimal(0);
   if (await tx.receiptAllocation.findUnique({ where: { receiptId_contributionId: { receiptId, contributionId } } })) {
     throw new ServiceError("This receipt is already allocated to that month.");
   }
   await tx.receiptAllocation.create({ data: { receiptId, contributionId, amount } });
+  if (month.amountVaries) {
+    await tx.monthlyContribution.update({ where: { id: contributionId }, data: { expectedAmount: month.paid.plus(amount) } });
+  }
   return amount;
 }
 
@@ -195,8 +202,23 @@ async function undo(tx: Tx, actorId: string, confirmationId: string, reason: str
   });
 }
 
-const voidRows = (tx: Tx, actorId: string, where: Prisma.ReceiptWhereInput, reason: string) =>
-  tx.receipt.updateMany({ where: { ...where, voidedAt: null }, data: { voidedAt: new Date(), voidedById: actorId, voidReason: reason } });
+async function voidRows(tx: Tx, actorId: string, where: Prisma.ReceiptWhereInput, reason: string) {
+  const live = await tx.receipt.findMany({ where: { ...where, voidedAt: null }, select: { id: true } });
+  const ids = live.map((r) => r.id);
+  await tx.receipt.updateMany({
+    where: { id: { in: ids }, voidedAt: null },
+    data: { voidedAt: new Date(), voidedById: actorId, voidReason: reason },
+  });
+  // "Amount varies" months expect exactly what was paid, so bring them back down.
+  const months = await tx.monthlyContribution.findMany({
+    where: { amountVaries: true, allocations: { some: { receiptId: { in: ids } } } }, orderBy: { id: "asc" }, select: { id: true },
+  });
+  for (const { id } of months) {
+    await lockMonth(tx, id);
+    const month = await monthState(tx, id);
+    if (month.amountVaries) await tx.monthlyContribution.update({ where: { id }, data: { expectedAmount: month.paid } });
+  }
+}
 
 /** Apply a receipt's unallocated credit to another of the same donor's months. */
 export function applyCredit(db: Db, actorId: string, receiptId: string, period: Date) {

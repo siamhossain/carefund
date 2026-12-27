@@ -11,7 +11,7 @@ import { formatTaka } from "@/lib/money";
 import { currentPeriod, periodLabel } from "@/lib/period";
 import { requireActiveDonor } from "@/server/auth/guards";
 import { db } from "@/server/db";
-import { donorMonths } from "@/server/services/contributions";
+import { donorMonths, paidRatio } from "@/server/services/contributions";
 import { donorHistory } from "@/server/services/reports";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
@@ -61,7 +61,7 @@ export default async function DonorHistoryPage({ params, searchParams }: PagePro
         back={me ? "/donor" : "/donor/donors"}
         title={me ? "My payments" : user.name}
         subtitle={[
-          user.defaultAmount ? `${t(user.defaultAmount)} per month` : null,
+          user.amountVaries ? "amount varies" : user.defaultAmount ? `${t(user.defaultAmount)} per month` : null,
           user.approvedAt ? `donor since ${periodLabel(user.approvedAt)}` : null,
           user.status === "INACTIVE" ? "no longer active" : null,
         ].filter(Boolean).join(" · ")}
@@ -71,10 +71,11 @@ export default async function DonorHistoryPage({ params, searchParams }: PagePro
 
       <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile detail icon={CalendarDays} tone="teal" valueClass="text-teal-300" label={`${periodLabel(now)} donation`}
-          value={thisMonth ? t(thisMonth.expected) : "—"}
+          value={!thisMonth ? "—" : thisMonth.amountVaries && thisMonth.paid.lte(0) ? "Varies" : t(thisMonth.expected)}
           hint={!thisMonth ? "No donation this month"
-            : thisMonthDue.lte(0) ? "Paid in full ✓"
+            : thisMonth.status === "PAID" ? "Paid in full ✓"
             : thisMonth.paid.gt(0) ? `Paid ${t(thisMonth.paid)}\nDue ${t(thisMonthDue)}`
+            : thisMonth.amountVaries ? "Not paid yet"
             : `Not paid yet\nDue ${t(thisMonthDue)}`} />
         <StatTile detail icon={HandCoins} tone="green" valueClass="text-green-300" label="Paid" value={t(totals.paid)}
           hint={`${span}\nof ${t(totals.expected)} donation`} />
@@ -93,10 +94,10 @@ export default async function DonorHistoryPage({ params, searchParams }: PagePro
               <li key={m.period.toISOString()} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-ink/[0.03] p-3">
                 <div className="min-w-32 flex-1">
                   <div className="text-sm font-medium">{periodLabel(m.period)}</div>
-                  <div className="text-xs text-muted-foreground tabular-nums">paid {t(m.paid)} of {t(m.expected)}</div>
+                  <div className="text-xs text-muted-foreground tabular-nums">{m.amountVaries ? (m.paid.gt(0) ? `paid ${t(m.paid)}` : "not paid yet") : `paid ${t(m.paid)} of ${t(m.expected)}`}</div>
 
                 </div>
-                <div className="w-28"><ProgressBar value={m.expected.gt(0) ? Number(m.paid.div(m.expected).toFixed(4)) : 1} /></div>
+                <div className="w-28"><ProgressBar value={paidRatio(m)} /></div>
                 <div className="flex items-center gap-2">
                   {m.outstanding.gt(0) && (
                     <span className="rounded-full bg-amber-400/12 px-2.5 py-0.5 text-xs font-semibold text-amber-300 tabular-nums ring-1 ring-amber-400/30">

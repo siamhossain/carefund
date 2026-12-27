@@ -7,15 +7,25 @@ type Db = Pick<PrismaClient, "$transaction" | "user" | "monthlyContribution" | "
 
 export type PaymentStatus = "UNPAID" | "PARTIAL" | "PAID";
 
-/** Paid is capped at expected by allocation rules, so OVERPAID never happens (excess stays as receipt credit). */
-export function paymentStatus(expected: Prisma.Decimal, paid: Prisma.Decimal): PaymentStatus {
+/**
+ * Paid is capped at expected by allocation rules, so OVERPAID never happens (excess stays as receipt credit).
+ * "Amount varies" months have no target: any payment makes them PAID, none leaves them UNPAID.
+ */
+export function paymentStatus(expected: Prisma.Decimal, paid: Prisma.Decimal, amountVaries = false): PaymentStatus {
+  if (amountVaries) return paid.gt(0) ? "PAID" : "UNPAID";
   if (paid.gte(expected)) return "PAID"; // includes months waived to 0
   return paid.lte(0) ? "UNPAID" : "PARTIAL";
 }
 
+/** 0–1 for progress bars. */
+export function paidRatio(m: { expected: Prisma.Decimal; paid: Prisma.Decimal; amountVaries: boolean }) {
+  if (m.amountVaries) return m.paid.gt(0) ? 1 : 0;
+  return m.expected.gt(0) ? Number(m.paid.div(m.expected).toFixed(4)) : 1;
+}
+
 /**
  * Create the month's obligations for ACTIVE donors approved on or before that month, snapshotting
- * each donor's current default amount. Idempotent (UNIQUE(userId, period) + skipDuplicates).
+ * each donor's current default amount ("amount varies" donors start at 0: nothing is due). Idempotent (UNIQUE(userId, period) + skipDuplicates).
  * Never backfills: only the given period is created.
  */
 export async function generateMonth(
@@ -33,12 +43,14 @@ export async function generateMonth(
       // approved before the end of `period` in Asia/Dhaka
       approvedAt: { lt: new Date(nextMonth.getTime() - DHAKA_OFFSET_MS) },
     },
-    select: { id: true, defaultAmount: true },
+    select: { id: true, defaultAmount: true, amountVaries: true },
   });
   if (donors.length === 0) return 0;
 
   const { count } = await db.monthlyContribution.createMany({
-    data: donors.map((d) => ({ userId: d.id, period, expectedAmount: d.defaultAmount! })),
+    data: donors.map((d) => ({
+      userId: d.id, period, amountVaries: d.amountVaries, expectedAmount: d.amountVaries ? 0 : d.defaultAmount!,
+    })),
     skipDuplicates: true,
   });
   if (count > 0 && !userId) {
@@ -57,6 +69,7 @@ export type DonorMonth = {
   expected: Prisma.Decimal;
   paid: Prisma.Decimal;
   status: PaymentStatus;
+  amountVaries: boolean;
   confirmation: { status: "PENDING" | "VERIFIED" | "REJECTED"; rejectReason: string | null } | null;
 };
 
@@ -72,6 +85,7 @@ export async function donorMonths(
       select: {
         period: true,
         expectedAmount: true,
+        amountVaries: true,
         allocations: { where: { receipt: { voidedAt: null } }, select: { amount: true } },
       },
     }),
@@ -90,7 +104,8 @@ export async function donorMonths(
       period: m.period,
       expected: m.expectedAmount,
       paid,
-      status: paymentStatus(m.expectedAmount, paid),
+      status: paymentStatus(m.expectedAmount, paid, m.amountVaries),
+      amountVaries: m.amountVaries,
       confirmation: c ? { status: c.status, rejectReason: c.rejectReason } : null,
     };
   });

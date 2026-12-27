@@ -1,5 +1,7 @@
 import { Prisma, type PrismaClient, type UserStatus } from "@/generated/prisma/client";
 
+import { currentPeriod, formatPeriod } from "@/lib/period";
+
 import { ServiceError } from "./errors";
 
 /**
@@ -18,7 +20,7 @@ async function transition(
     to: UserStatus;
     action: string;
     reason?: string;
-    extra?: { defaultAmount?: string; approvedAt?: Date };
+    extra?: { defaultAmount?: string; amountVaries?: boolean; approvedAt?: Date };
     revokeSessions?: boolean;
     requireVerifiedEmail?: boolean;
   },
@@ -51,7 +53,7 @@ async function transition(
         entityType: "User",
         entityId: args.userId,
         before: { status: before.status, defaultAmount: before.defaultAmount?.toString() ?? null },
-        after: { status: args.to, ...(args.extra?.defaultAmount ? { defaultAmount: args.extra.defaultAmount } : {}) },
+        after: { status: args.to, ...(args.extra?.defaultAmount ? { defaultAmount: args.extra.defaultAmount, amountVaries: args.extra.amountVaries ?? false } : {}) },
         reason: args.reason,
       },
     });
@@ -59,10 +61,49 @@ async function transition(
 }
 
 /** Approve a registration. Obligations start from the approval month (Phase 4). */
-export function approveUser(db: Db, actorId: string, userId: string, defaultAmount: string) {
+export function approveUser(db: Db, actorId: string, userId: string, defaultAmount: string, amountVaries = false) {
   return transition(db, {
     actorId, userId, from: "PENDING_APPROVAL", to: "ACTIVE", action: "USER_APPROVED",
-    extra: { defaultAmount, approvedAt: new Date() }, requireVerifiedEmail: true,
+    extra: { defaultAmount, amountVaries, approvedAt: new Date() }, requireVerifiedEmail: true,
+  });
+}
+
+/**
+ * Turn "Amount varies" on or off for an active donor. Applies to the current month and later ones;
+ * past months keep the rule they had. On: the month expects whatever was paid, so nothing is due.
+ * Off: the month goes back to the donor's fixed amount (never below what is already paid).
+ */
+export function setAmountVaries(db: Db, actorId: string, userId: string, amountVaries: boolean, now = new Date()) {
+  const period = currentPeriod(now);
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.user.updateMany({
+      where: { id: userId, role: "DONOR", status: "ACTIVE", amountVaries: !amountVaries }, data: { amountVaries },
+    });
+    if (count === 0) throw new ServiceError(`Only an active donor can be changed, and this may already be ${amountVaries ? "on" : "off"}. Refresh the page.`);
+
+    await tx.$queryRaw`SELECT id FROM "MonthlyContribution" WHERE "userId" = ${userId} AND period = ${period}::date FOR UPDATE`;
+    const [user, month] = await Promise.all([
+      tx.user.findUniqueOrThrow({ where: { id: userId }, select: { defaultAmount: true } }),
+      tx.monthlyContribution.findUnique({
+        where: { userId_period: { userId, period } },
+        select: { id: true, expectedAmount: true, allocations: { where: { receipt: { voidedAt: null } }, select: { amount: true } } },
+      }),
+    ]);
+    let expected: Prisma.Decimal | null = null;
+    if (month) {
+      const paid = month.allocations.reduce((s, a) => s.plus(a.amount), new Prisma.Decimal(0));
+      expected = amountVaries ? paid : Prisma.Decimal.max(user.defaultAmount ?? 0, paid);
+      await tx.monthlyContribution.update({
+        where: { id: month.id }, data: { amountVaries, expectedAmount: expected, overrideReason: null },
+      });
+    }
+    await tx.auditLog.create({
+      data: {
+        actorId, action: "AMOUNT_VARIES_CHANGED", entityType: "User", entityId: userId,
+        before: { amountVaries: !amountVaries, expectedAmount: month?.expectedAmount.toFixed(2) ?? null },
+        after: { amountVaries, expectedAmount: expected?.toFixed(2) ?? null, from: formatPeriod(period) },
+      },
+    });
   });
 }
 

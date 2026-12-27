@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { StatusBadge } from "@/components/status-badge";
+import { VariesBadge } from "@/components/varies-badge";
 import { MonthRangeFilter, parseMonthRange } from "@/components/month-range-filter";
 import { PageHeader, Panel, ProgressBar, StatTile } from "@/components/ui-kit";
 import { Prisma } from "@/generated/prisma/client";
@@ -11,7 +12,10 @@ import { formatTaka } from "@/lib/money";
 import { currentPeriod, formatPeriod, periodLabel } from "@/lib/period";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
+import { paidRatio } from "@/server/services/contributions";
 import { donorHistory } from "@/server/services/reports";
+
+import { AmountVariesCard } from "./amount-varies-card";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
@@ -54,10 +58,12 @@ export default async function DonorDetailPage({ params, searchParams }: PageProp
       </PageHeader>
 
       <p className="-mt-3 mb-6 text-sm text-muted-foreground">
-        {user.defaultAmount ? `${t(user.defaultAmount)} per month` : `Offered ${user.proposedAmount ? t(user.proposedAmount) : "—"}`}
+        {user.defaultAmount ? `${user.amountVaries ? "About " : ""}${t(user.defaultAmount)} per month` : `Offered ${user.proposedAmount ? t(user.proposedAmount) : "—"}`}
         {" · "}registered {day(user.createdAt)}
         {user.approvedAt && <> · donor since {day(user.approvedAt)}</>}
       </p>
+
+      {user.status === "ACTIVE" && <AmountVariesCard userId={user.id} on={user.amountVaries} />}
 
       <MonthRangeFilter base={`/admin/users/${user.id}`} range={range} start={user.approvedAt && currentPeriod(user.approvedAt)} className="mb-4" />
 
@@ -93,10 +99,10 @@ export default async function DonorDetailPage({ params, searchParams }: PageProp
                     <td className="px-5 py-2.5 font-medium">
                       <Link href={`/admin/months?period=${formatPeriod(m.period)}`} className="hover:text-teal-300">{periodLabel(m.period)}</Link>
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{t(m.expected)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{m.amountVaries ? <VariesBadge /> : t(m.expected)}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{t(m.paid)}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{m.outstanding.gt(0) ? t(m.outstanding) : "—"}</td>
-                    <td className="px-3 py-2.5"><ProgressBar value={m.expected.gt(0) ? Number(m.paid.div(m.expected).toFixed(4)) : 1} /></td>
+                    <td className="px-3 py-2.5"><ProgressBar value={paidRatio(m)} /></td>
                     <td className="px-3 py-2.5"><StatusBadge status={m.status} /></td>
                     <td className="px-5 py-2.5 text-xs">
                       {m.confirmation ? (

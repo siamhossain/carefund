@@ -33,6 +33,10 @@ export function ApproveForm({ userId, proposedAmount }: { userId: string; propos
         <Input name="defaultAmount" defaultValue={proposedAmount} inputMode="decimal" aria-label="Monthly amount (৳)" className="w-28" />
         <Button type="submit" size="sm" disabled={pending}>Approve</Button>
       </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="amountVaries" className="size-4 accent-[#0F766E]" />
+        Amount varies <span className="text-xs text-muted-foreground">(e.g. sends from abroad)</span>
+      </label>
       <Feedback state={state} />
     </form>
   );

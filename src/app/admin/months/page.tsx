@@ -7,6 +7,7 @@ import { CsvLink } from "@/components/ui-kit";
 import { formatTaka } from "@/lib/money";
 import { currentPeriod, formatPeriod, periodLabel } from "@/lib/period";
 import { periodSchema } from "@/lib/validation/receipts";
+import { VariesBadge } from "@/components/varies-badge";
 import { overrideExpectedAction } from "@/server/actions/reports";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
@@ -54,17 +55,19 @@ export default async function MonthPage({ searchParams }: PageProps<"/admin/mont
               <div>
                 <Link href={`/admin/users/${r.userId}`} className="font-medium hover:text-teal-300 hover:underline">{r.donor}{r.donorStatus !== "ACTIVE" ? " (inactive)" : ""}</Link>
                 <div className="tabular-nums text-muted-foreground">
-                  donation {t(r.expected)} · paid {t(r.paid)} · due {t(r.outstanding)}
+                  donation {r.amountVaries ? "varies" : t(r.expected)} · paid {t(r.paid)} · due {t(r.outstanding)}
                   {r.confirmation ? ` · confirmation ${r.confirmation.toLowerCase()}` : ""}
                 </div>
                 {r.overrideReason && <div className="text-muted-foreground">Adjusted: {r.overrideReason}</div>}
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <StatusBadge status={r.status} />
+                {r.amountVaries ? <VariesBadge /> : (
                 <ActionForm action={overrideExpectedAction} submit="Change amount" hidden={{ contributionId: r.contributionId }}>
                   <TextInput name="amount" defaultValue={r.expected.toFixed(2)} inputMode="decimal" aria-label="New amount" className="w-24" />
                   <TextInput name="reason" placeholder="Reason" aria-label="Reason" className="w-40" />
                 </ActionForm>
+                )}
               </div>
             </li>
           ))}

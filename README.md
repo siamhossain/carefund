@@ -80,6 +80,9 @@ Prisma 7 · Better Auth · Zod · Brevo (email) · Web Push · Vitest (against a
 - **Donors**:
   - pending registrations with an "Email confirmed / not confirmed" badge. Approval is only
     possible once the email is confirmed, and sets the monthly amount;
+  - **Amount varies** (tick at approval, or a switch on the donor's page): for donors with no fixed
+    amount, e.g. sending from abroad. Any payment settles the month and nothing is counted as due;
+    reminders carry no amount and stop after any payment;
   - reject, deactivate, or delete (inactive or rejected donors only);
   - a full history page per donor with a month-range filter.
 - **Mobile**: a hamburger menu with a slide-in drawer.

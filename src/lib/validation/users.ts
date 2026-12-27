@@ -43,7 +43,15 @@ export const registrationSchema = z.object({
     .max(MAX_PASSWORD_LENGTH, `At most ${MAX_PASSWORD_LENGTH} characters`),
 });
 
-export const approveSchema = z.object({ userId: z.string().min(1), defaultAmount: amountSchema });
+export const approveSchema = z.object({
+  userId: z.string().min(1),
+  defaultAmount: amountSchema,
+  amountVaries: z.literal("on").optional().transform((v) => v === "on"), // checkbox: absent when unticked
+});
+export const amountVariesSchema = z.object({
+  userId: z.string().min(1),
+  amountVaries: z.enum(["true", "false"]).transform((v) => v === "true"),
+});
 export const userReasonSchema = z.object({ userId: z.string().min(1), reason: reasonSchema });
 
 /** First message per field, for showing next to inputs. */

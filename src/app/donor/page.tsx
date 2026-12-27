@@ -13,7 +13,7 @@ import { currentPeriod, periodLabel } from "@/lib/period";
 import { confirmDonationAction } from "@/server/actions/contributions";
 import { requireActiveDonor } from "@/server/auth/guards";
 import { db } from "@/server/db";
-import { type DonorMonth, donorMonths, generateMonth } from "@/server/services/contributions";
+import { type DonorMonth, donorMonths, generateMonth, paidRatio } from "@/server/services/contributions";
 import { fundSummary } from "@/server/services/reports";
 
 import { CancelConfirmation } from "./cancel-confirmation";
@@ -82,7 +82,6 @@ function ThisMonth({ month }: { month: DonorMonth }) {
   const name = periodLabel(month.period).split(" ")[0];
   const paidInFull = month.status === "PAID";
   const partly = month.paid.gt(0); // part paid: the button is for the rest
-  const ratio = month.expected.gt(0) ? Number(month.paid.div(month.expected).toFixed(4)) : 1;
 
   return (
     <section className="glass p-4 sm:p-5">
@@ -92,17 +91,23 @@ function ThisMonth({ month }: { month: DonorMonth }) {
             <HandHeart className="size-4 text-teal-300" /> Your {name} donation
           </p>
           <p className={`font-display mt-1 text-3xl font-bold tabular-nums ${paidInFull ? "text-green-300" : "text-amber-300"}`}>
-            {t(paidInFull ? month.paid : due)}
-            <span className="ml-1.5 text-base font-medium text-muted-foreground">{paidInFull ? "paid" : "due"}</span>
+            {month.amountVaries && !paidInFull ? "Not paid yet" : (
+              <>
+                {t(paidInFull ? month.paid : due)}
+                <span className="ml-1.5 text-base font-medium text-muted-foreground">{paidInFull ? "paid" : "due"}</span>
+              </>
+            )}
           </p>
         </div>
         <StatusBadge status={month.status} />
       </div>
 
-      <div className="mt-3 grid gap-1.5">
-        <ProgressBar value={ratio} />
-        <p className="text-xs text-muted-foreground">Paid {t(month.paid)} of {t(month.expected)}</p>
-      </div>
+      {!month.amountVaries && (
+        <div className="mt-3 grid gap-1.5">
+          <ProgressBar value={paidRatio(month)} />
+          <p className="text-xs text-muted-foreground">Paid {t(month.paid)} of {t(month.expected)}</p>
+        </div>
+      )}
 
       <div className="mt-4">
         {paidInFull ? (

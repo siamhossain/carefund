@@ -20,10 +20,10 @@ export const SCHEDULE: Record<number, { kind: ReminderKind; channels: ReminderCh
   10: { kind: "last", channels: ["EMAIL", "PUSH"] },
 };
 
-export type UnpaidDonor = { id: string; name: string; email: string } & Pick<ReminderData, "expected" | "outstanding">;
+export type UnpaidDonor = { id: string; name: string; email: string } & Pick<ReminderData, "expected" | "outstanding" | "amountVaries">;
 
 /**
- * Active donors who still owe something for `period`. Donors who confirmed in the app and are
+ * Active donors who still owe something for `period` ("amount varies" donors: who sent nothing yet). Donors who confirmed in the app and are
  * waiting for verification are left out: they already said they paid.
  */
 export async function unpaidDonors(db: Db, period: Date): Promise<UnpaidDonor[]> {
@@ -35,6 +35,7 @@ export async function unpaidDonors(db: Db, period: Date): Promise<UnpaidDonor[]>
     orderBy: { user: { name: "asc" } },
     select: {
       expectedAmount: true,
+      amountVaries: true,
       allocations: { where: { receipt: { voidedAt: null } }, select: { amount: true } },
       user: { select: { id: true, name: true, email: true } },
     },
@@ -42,8 +43,8 @@ export async function unpaidDonors(db: Db, period: Date): Promise<UnpaidDonor[]>
   return rows.flatMap((r) => {
     const paid = r.allocations.reduce((s, a) => s.plus(a.amount), new Prisma.Decimal(0));
     const outstanding = r.expectedAmount.minus(paid);
-    return outstanding.gt(0)
-      ? [{ ...r.user, expected: r.expectedAmount.toFixed(2), outstanding: outstanding.toFixed(2) }]
+    return outstanding.gt(0) || (r.amountVaries && paid.lte(0))
+      ? [{ ...r.user, expected: r.expectedAmount.toFixed(2), outstanding: outstanding.toFixed(2), amountVaries: r.amountVaries }]
       : [];
   });
 }

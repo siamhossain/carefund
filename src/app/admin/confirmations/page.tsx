@@ -7,6 +7,7 @@ import { db } from "@/server/db";
 import { donorMonths } from "@/server/services/contributions";
 import { formatDate } from "@/lib/date";
 import { StatusBadge } from "@/components/status-badge";
+import { VariesBadge } from "@/components/varies-badge";
 import { Phone } from "lucide-react";
 
 // Auth-gated: needs the session before anything renders, so no static shell.
@@ -57,6 +58,7 @@ export default async function ConfirmationsPage() {
                         <span className="size-1.5 rounded-full bg-current" />
                         Waiting for check
                       </span>
+                      {month?.amountVaries && <VariesBadge />}
                     </div>
                     <p className="flex items-center gap-1.5 text-sm text-sky-300">
                       <Phone className="size-3.5" />
@@ -66,7 +68,7 @@ export default async function ConfirmationsPage() {
                   <dl className="grid w-full grid-cols-3 gap-x-3 text-sm sm:flex sm:w-auto sm:gap-x-8">
                     {[
                       ["Month", periodLabel(c.period)],
-                      ["Due", due ? formatTaka(due.toFixed(2)) : "—"],
+                      ["Due", month?.amountVaries ? "Varies" : due ? formatTaka(due.toFixed(2)) : "—"],
                       ["Confirmed on", formatDate(c.submittedAt)],
                     ].map(([label, value]) => (
                       <div key={label}>

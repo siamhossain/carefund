@@ -13,7 +13,7 @@ const sum = (xs: { amount: Prisma.Decimal }[]) => xs.reduce((s, x) => s.plus(x.a
 export type MonthRow = {
   contributionId: string; userId: string; donor: string; email: string; phone: string | null; donorStatus: string;
   expected: Prisma.Decimal; paid: Prisma.Decimal; outstanding: Prisma.Decimal; status: PaymentStatus;
-  overrideReason: string | null; confirmation: string | null;
+  amountVaries: boolean; overrideReason: string | null; confirmation: string | null;
 };
 
 export async function monthReport(db: Db, period: Date) {
@@ -22,7 +22,7 @@ export async function monthReport(db: Db, period: Date) {
       where: { period },
       orderBy: { user: { name: "asc" } },
       select: {
-        id: true, expectedAmount: true, overrideReason: true, userId: true,
+        id: true, expectedAmount: true, amountVaries: true, overrideReason: true, userId: true,
         user: { select: { name: true, email: true, phone: true, status: true } },
         allocations: { where: { receipt: { voidedAt: null } }, select: { amount: true } },
       },
@@ -35,7 +35,7 @@ export async function monthReport(db: Db, period: Date) {
     return {
       contributionId: r.id, userId: r.userId, donor: r.user.name, email: r.user.email, phone: r.user.phone, donorStatus: r.user.status,
       expected: r.expectedAmount, paid, outstanding: Prisma.Decimal.max(r.expectedAmount.minus(paid), 0),
-      status: paymentStatus(r.expectedAmount, paid), overrideReason: r.overrideReason, confirmation: latest.get(r.userId) ?? null,
+      status: paymentStatus(r.expectedAmount, paid, r.amountVaries), amountVaries: r.amountVaries, overrideReason: r.overrideReason, confirmation: latest.get(r.userId) ?? null,
     };
   });
   const total = (k: "expected" | "paid" | "outstanding") => months.reduce((s, m) => s.plus(m[k]), ZERO());
@@ -55,9 +55,10 @@ export function overrideExpected(
     await tx.$queryRaw`SELECT id FROM "MonthlyContribution" WHERE id = ${contributionId} FOR UPDATE`;
     const c = await tx.monthlyContribution.findUnique({
       where: { id: contributionId },
-      select: { expectedAmount: true, period: true, allocations: { where: { receipt: { voidedAt: null } }, select: { amount: true } } },
+      select: { expectedAmount: true, amountVaries: true, period: true, allocations: { where: { receipt: { voidedAt: null } }, select: { amount: true } } },
     });
     if (!c) throw new ServiceError("Month not found.");
+    if (c.amountVaries) throw new ServiceError("This donor's amount varies, so there is no fixed amount to change.");
     const paid = sum(c.allocations);
     if (paid.gt(amount)) throw new ServiceError(`৳${paid.toFixed(2)} is already paid for this month; the amount cannot be lower.`);
     await tx.monthlyContribution.update({ where: { id: contributionId }, data: { expectedAmount: amount, overrideReason: reason } });
@@ -130,7 +131,7 @@ export async function donorHistory(
     where: { id: userId, role: "DONOR" },
     select: {
       id: true, name: true, email: true, phone: true, status: true,
-      defaultAmount: true, proposedAmount: true, createdAt: true, approvedAt: true,
+      defaultAmount: true, amountVaries: true, proposedAmount: true, createdAt: true, approvedAt: true,
     },
   });
   if (!user) return null;
