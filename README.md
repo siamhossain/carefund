@@ -118,6 +118,9 @@ Prisma 7 · Better Auth · Zod · Brevo (email) · Web Push · Vitest (against a
 
   A part payer sees only the amount left. Each reminder is logged, so nobody gets the same one twice.
   The admin's **Send reminders now** button works any day, once per day.
+- **Admin phone notifications** (no email): each admin taps **Turn on** on the dashboard, then hears when
+  a new donor has confirmed their email and is ready to approve, and when a donor confirms a payment.
+- **"You're approved" email** to the donor when an admin approves them.
 - **Phone notifications** (Web Push): donors tap **Turn on** on their home page. Tapping a
   notification opens the right page. Phones that unsubscribe are removed automatically.
 

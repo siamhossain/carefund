@@ -11,6 +11,7 @@ import { db } from "@/server/db";
 import { sendEmail } from "@/server/email";
 import { passwordChangedEmail, resetPasswordEmail } from "@/server/emails/password";
 import { verificationEmail } from "@/server/emails/verification";
+import { notifyAdminsNewDonor } from "@/server/notify";
 
 /**
  * Better Auth structuredClone()s user rows, and Prisma Decimal objects cannot be cloned, so its
@@ -49,7 +50,8 @@ export const auth = betterAuth({
     },
     onPasswordReset: async ({ user }) => {
       // Opening the emailed link proves the address works, so an unconfirmed email counts as confirmed.
-      await db.user.update({ where: { id: user.id }, data: { emailVerified: true } });
+      const { count } = await db.user.updateMany({ where: { id: user.id, emailVerified: false }, data: { emailVerified: true } });
+      if (count > 0) await notifyAdminsNewDonor(db, user.id);
       await db.auditLog.create({
         data: { actorId: user.id, action: "PASSWORD_RESET", entityType: "User", entityId: user.id, reason: "Reset by the user with an emailed link" },
       });
@@ -65,6 +67,10 @@ export const auth = betterAuth({
     sendOnSignIn: true, // a sign-in attempt with an unconfirmed email sends a fresh link
     autoSignInAfterVerification: false,
     expiresIn: 60 * 60 * 24, // 24 hours
+    // Runs once, the first time the link is opened: the donor is ready to approve.
+    afterEmailVerification: async (user) => {
+      await notifyAdminsNewDonor(db, user.id);
+    },
     sendVerificationEmail: async ({ user, url }) => {
       // Links re-sent from a sign-in attempt carry no callbackURL ("/"); land them on the confirmation page too.
       const link = new URL(url);

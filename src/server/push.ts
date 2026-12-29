@@ -50,7 +50,7 @@ export async function sendPush(db: Db, userId: string, message: PushMessage, onl
   await Promise.all(
     subs.map(async (s) => {
       try {
-        await sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 60 * 60 * 24, urgency: "normal" });
+        await sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 60 * 60 * 24, urgency: "normal", timeout: 10_000 });
         delivered++;
       } catch (err) {
         const status = (err as { statusCode?: number }).statusCode;

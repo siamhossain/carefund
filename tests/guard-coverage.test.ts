@@ -28,7 +28,7 @@ describe("guard coverage", () => {
     const actions = [...src.matchAll(/^export async function (\w+)\([^)]*\)[^{]*\{([\s\S]*?)^\}/gm)];
     expect(actions.length).toBeGreaterThan(0);
     for (const [, name, body] of actions) {
-      expect(body, `${name} must call requireAdmin/requireActiveDonor or adminAction`).toMatch(/requireAdmin\(|requireActiveDonor\(|adminAction\(/);
+      expect(body, `${name} must call requireAdmin/requireActiveDonor or adminAction`).toMatch(/requireAdmin\(|requireActiveDonor\(|requireActiveUser\(|adminAction\(/);
     }
     // Only async functions may be exported from a "use server" file (anything else would be a bug).
     expect(src).not.toMatch(/^export (const|function |class )/m);

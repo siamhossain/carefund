@@ -17,12 +17,20 @@ async function registration() {
   return navigator.serviceWorker.register("/sw.js", { scope: "/" });
 }
 
+const TEXT = {
+  donor: { title: "Get reminders on this phone", body: "We'll tell you when a donation is due and when your payment is received." },
+  admin: { title: "Get notifications on this phone", body: "We'll tell you when a new donor is ready to approve and when a donor confirms a payment." },
+};
+
 /**
- * "Get reminders on this phone" card on the donor home. Registers the service worker, asks for
- * permission only when the donor taps Turn on, and saves the device on the server.
+ * "Turn on notifications" card on the donor home and the admin dashboard. Registers the service worker, asks for
+ * permission only when the user taps Turn on, and saves the device on the server.
+ * `preview` (an admin viewing as a donor) shows the card without touching the admin's own device.
  * Hidden where push can't work (old browsers; iPhone Safari before "Add to Home Screen").
  */
-export function NotificationToggle({ publicKey }: { publicKey: string }) {
+export function NotificationToggle({ publicKey, audience = "donor", preview = false }: {
+  publicKey: string; audience?: keyof typeof TEXT; preview?: boolean;
+}) {
   const [state, setState] = useState<State>("loading");
   const [error, setError] = useState<string | null>(null);
 
@@ -31,6 +39,7 @@ export function NotificationToggle({ publicKey }: { publicKey: string }) {
     (async () => {
       const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
       if (!supported) return setState("hidden");
+      if (preview) return setState("off");
       try {
         const reg = await registration();
         const sub = await reg.pushManager.getSubscription();
@@ -50,7 +59,7 @@ export function NotificationToggle({ publicKey }: { publicKey: string }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [preview]);
 
   const turnOn = async () => {
     setError(null);
@@ -106,7 +115,7 @@ export function NotificationToggle({ publicKey }: { publicKey: string }) {
         <div className="min-w-0 text-sm">
           <div className="font-semibold">Notifications are blocked</div>
           <p className="text-xs text-muted-foreground">
-            To get reminders, allow notifications for CareFund in your browser or phone settings, then reload this page.
+            To get them, allow notifications for CareFund in your browser or phone settings, then reload this page.
           </p>
         </div>
       </div>
@@ -120,8 +129,8 @@ export function NotificationToggle({ publicKey }: { publicKey: string }) {
           <Bell className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold">Get reminders on this phone</div>
-          <p className="text-xs text-muted-foreground">We&apos;ll tell you when a donation is due and when your payment is received.</p>
+          <div className="text-sm font-semibold">{TEXT[audience].title}</div>
+          <p className="text-xs text-muted-foreground">{TEXT[audience].body}</p>
         </div>
         <Button size="sm" onClick={turnOn} disabled={state === "working"}>
           {state === "working" ? "Turning on…" : "Turn on"}

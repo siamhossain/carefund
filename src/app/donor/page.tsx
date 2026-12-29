@@ -79,7 +79,7 @@ export default async function DonorHome() {
       {/* Shown only after the page loads (browser checks), so they sit below the tiles: nothing visible jumps. */}
       <div inert={preview} className="mt-4 grid gap-4 empty:hidden">
         <InstallApp />
-        {process.env.VAPID_PUBLIC_KEY && <NotificationToggle publicKey={process.env.VAPID_PUBLIC_KEY} />}
+        {process.env.VAPID_PUBLIC_KEY && <NotificationToggle publicKey={process.env.VAPID_PUBLIC_KEY} preview={preview} />}
       </div>
 
       {/* The fund, same cards the admin sees */}

@@ -11,6 +11,7 @@ import { currentPeriod, periodLabel } from "@/lib/period";
 import { generateMonthAction, sendRemindersNowAction } from "@/server/actions/contributions";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
+import { NotificationToggle } from "@/components/notification-toggle";
 import { beforeStart, startLabel } from "@/lib/start-month";
 import { unpaidDonors } from "@/server/reminders";
 import { generateMonth } from "@/server/services/contributions";
@@ -77,6 +78,10 @@ export default async function AdminDashboard() {
         <p className="mb-4 rounded-xl bg-sky-400/12 px-4 py-3 text-sm text-sky-300 ring-1 ring-sky-300/30">
           The fund starts in <b>{startLabel()}</b>. You can approve donors now; dues, reminders and totals begin then.
         </p>
+      )}
+
+      {process.env.VAPID_PUBLIC_KEY && (
+        <div className="mb-4 empty:hidden"><NotificationToggle publicKey={process.env.VAPID_PUBLIC_KEY} audience="admin" /></div>
       )}
 
       <FundSummaryCards

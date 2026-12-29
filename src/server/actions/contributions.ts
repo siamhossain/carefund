@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 
 import { requireActiveDonor, requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
+import { notifyAdminsConfirmation } from "@/server/notify";
 import { runReminders } from "@/server/reminders";
 import { cancelConfirmation, confirmDonation, generateMonth } from "@/server/services/contributions";
 
@@ -12,7 +14,8 @@ import { type ActionState, failure } from "./shared";
 export async function confirmDonationAction(): Promise<ActionState> {
   const { user } = await requireActiveDonor();
   try {
-    await confirmDonation(db, user.id);
+    const { id } = await confirmDonation(db, user.id);
+    after(() => notifyAdminsConfirmation(db, id));
   } catch (err) {
     return failure(err);
   }

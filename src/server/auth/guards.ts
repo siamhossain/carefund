@@ -53,6 +53,13 @@ export async function requireAdmin(): Promise<AuthSession> {
   return session;
 }
 
+/** Any ACTIVE user, admin or donor: for things both have, like phone notifications. */
+export async function requireActiveUser(): Promise<AuthSession> {
+  const session = await requireUser();
+  if (session.user.status !== "ACTIVE") redirect(homeFor(session.user));
+  return session;
+}
+
 /** Which donor an admin is viewing as. Worthless without an active admin session. */
 export const VIEW_AS_COOKIE = "carefund_view_as";
 

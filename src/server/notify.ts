@@ -1,12 +1,14 @@
 import "server-only";
 
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { formatTaka } from "@/lib/money";
 import { formatDate } from "@/lib/date";
 import { periodLabel } from "@/lib/period";
 import { receiptNo } from "@/lib/receipt-no";
 import { sendEmail } from "@/server/email";
+import { approvedEmail } from "@/server/emails/approved";
 import { receiptEmail } from "@/server/emails/receipt";
-import { sendPush } from "@/server/push";
+import { type PushMessage, sendPush } from "@/server/push";
 
 type Db = Pick<PrismaClient, "receipt" | "pushSubscription">;
 
@@ -66,5 +68,66 @@ export async function sendReceiptEmail(db: Db, receiptId: string): Promise<boole
   } catch (err) {
     console.error(`[receipt email] could not send for receipt ${receiptId}:`, err);
     return false;
+  }
+}
+
+/** Tell a donor their registration was approved. Never throws: approval is already saved. */
+export async function sendApprovedEmail(db: Pick<PrismaClient, "user">, userId: string): Promise<boolean> {
+  try {
+    const u = await db.user.findFirst({ where: { id: userId, role: "DONOR", status: "ACTIVE" }, select: { name: true, email: true } });
+    if (!u) return false;
+    await sendEmail({ to: u.email, toName: u.name, ...approvedEmail(u.name) });
+    return true;
+  } catch (err) {
+    console.error(`[approved email] user ${userId}:`, err);
+    return false;
+  }
+}
+
+// ─── Admin phone notifications (no email) ────────────────────────────────────
+
+type AdminDb = Pick<PrismaClient, "user" | "donationConfirmation" | "pushSubscription">;
+
+/** Notify every active admin who turned notifications on. Returns how many devices got it. */
+async function pushToAdmins(db: AdminDb, message: PushMessage) {
+  const admins = await db.user.findMany({ where: { role: "ADMIN", status: "ACTIVE" }, select: { id: true } });
+  const sent = await Promise.all(admins.map((a) => sendPush(db, a.id, message)));
+  return sent.reduce((s, n) => s + n, 0);
+}
+
+/** A new donor confirmed their email, so an admin can approve them now. Never throws. */
+export async function notifyAdminsNewDonor(db: AdminDb, userId: string): Promise<number> {
+  try {
+    const u = await db.user.findFirst({
+      where: { id: userId, role: "DONOR", status: "PENDING_APPROVAL", emailVerified: true },
+      select: { id: true, name: true, proposedAmount: true },
+    });
+    if (!u) return 0;
+    return await pushToAdmins(db, {
+      title: `New donor: ${u.name}`,
+      body: `Email confirmed${u.proposedAmount ? `, offers ${formatTaka(u.proposedAmount)} a month` : ""}. Tap to approve.`,
+      url: "/admin/users", tag: `new-donor-${u.id}`,
+    });
+  } catch (err) {
+    console.error(`[admin push] new donor ${userId}:`, err);
+    return 0;
+  }
+}
+
+/** A donor tapped Confirm, so a payment is waiting to be verified. Never throws. */
+export async function notifyAdminsConfirmation(db: AdminDb, confirmationId: string): Promise<number> {
+  try {
+    const c = await db.donationConfirmation.findFirst({
+      where: { id: confirmationId, status: "PENDING" }, select: { period: true, user: { select: { id: true, name: true } } },
+    });
+    if (!c) return 0; // cancelled or already reviewed
+    return await pushToAdmins(db, {
+      title: `${c.user.name} confirmed a payment`,
+      body: `For ${periodLabel(c.period)}. Tap to check and verify.`,
+      url: "/admin/confirmations", tag: `confirmation-${c.user.id}`,
+    });
+  } catch (err) {
+    console.error(`[admin push] confirmation ${confirmationId}:`, err);
+    return 0;
   }
 }
