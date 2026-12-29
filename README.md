@@ -85,6 +85,8 @@ Prisma 7 · Better Auth · Zod · Brevo (email) · Web Push · Vitest (against a
     the donor's page): for donors with no fixed amount, e.g. sending from abroad. Any payment
     settles the month and nothing is counted as due; reminders carry no amount and stop after any
     payment;
+  - **View as donor** (button beside each active donor): see the donor side exactly as they do, view
+    only, until you tap Exit;
   - reject, deactivate, or delete (inactive or rejected donors only);
   - a full history page per donor with a month-range filter.
 - **Mobile**: a hamburger menu with a slide-in drawer.

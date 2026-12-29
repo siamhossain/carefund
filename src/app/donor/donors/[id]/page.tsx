@@ -10,7 +10,7 @@ import { formatDate } from "@/lib/date";
 import { formatTaka } from "@/lib/money";
 import { currentPeriod, periodLabel } from "@/lib/period";
 import { beforeStart, notBeforeStart, startLabel } from "@/lib/start-month";
-import { requireActiveDonor } from "@/server/auth/guards";
+import { requireDonorView } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { donorMonths, paidRatio } from "@/server/services/contributions";
 import { donorHistory } from "@/server/services/reports";
@@ -25,7 +25,7 @@ const t = (d: { toFixed(n: number): string }) => formatTaka(d.toFixed(2));
  * Shows names and amounts only: no email, phone, account or transaction references.
  */
 export default async function DonorHistoryPage({ params, searchParams }: PageProps<"/donor/donors/[id]">) {
-  const { user: viewer } = await requireActiveDonor();
+  const { user: viewer } = await requireDonorView();
   const [{ id }, q] = await Promise.all([params, searchParams]);
   const range = parseMonthRange(q);
 

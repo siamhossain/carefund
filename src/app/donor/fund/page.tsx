@@ -8,7 +8,7 @@ import { formatDate } from "@/lib/date";
 import { formatTaka } from "@/lib/money";
 import { currentPeriod, periodLabel } from "@/lib/period";
 import { beforeStart, startLabel } from "@/lib/start-month";
-import { requireActiveDonor } from "@/server/auth/guards";
+import { requireDonorView } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { fundOverview } from "@/server/services/reports";
 
@@ -21,7 +21,7 @@ const pct = (part: Prisma.Decimal, whole: Prisma.Decimal) => (whole.gt(0) ? Numb
 
 /** Read-only: how much the group raised and spent, all time and month by month. */
 export default async function FundPage({ searchParams }: PageProps<"/donor/fund">) {
-  await requireActiveDonor();
+  await requireDonorView();
   const range = parseMonthRange(await searchParams);
   const fund = await fundOverview(db, range);
   const peak = fund.months.reduce((m, x) => Prisma.Decimal.max(m, x.raised, x.expensed), new Prisma.Decimal(0));

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
@@ -52,6 +52,24 @@ export async function requireAdmin(): Promise<AuthSession> {
   if (session.user.role !== "ADMIN" || session.user.status !== "ACTIVE") redirect(homeFor(session.user));
   return session;
 }
+
+/** Which donor an admin is viewing as. Worthless without an active admin session. */
+export const VIEW_AS_COOKIE = "carefund_view_as";
+
+/**
+ * For donor PAGES: the signed-in donor, or the donor an admin chose with "View as donor"
+ * (`preview: true`). Server Actions must keep using requireActiveDonor, so a preview can look
+ * but never confirm, cancel or subscribe for the donor.
+ */
+export const requireDonorView = cache(async (): Promise<{ user: { id: string; name: string }; preview: boolean }> => {
+  const session = await requireUser();
+  if (session.user.role === "ADMIN" && session.user.status === "ACTIVE") {
+    const id = (await cookies()).get(VIEW_AS_COOKIE)?.value;
+    const user = id && (await db.user.findFirst({ where: { id, role: "DONOR", status: "ACTIVE" }, select: { id: true, name: true } }));
+    if (user) return { user, preview: true };
+  }
+  return { user: (await requireActiveDonor()).user, preview: false };
+});
 
 export async function requireActiveDonor(): Promise<AuthSession> {
   const session = await requireUser();

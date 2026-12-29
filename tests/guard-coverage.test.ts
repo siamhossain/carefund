@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 const walk = (dir: string): string[] =>
   readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : [join(dir, f)]));
 
-const GUARD = /require(Admin|ActiveDonor|User)\(/;
+const GUARD = /require(Admin|ActiveDonor|DonorView|User)\(/;
 
 describe("guard coverage", () => {
   const protectedFiles = walk("src/app").filter(
@@ -32,6 +32,12 @@ describe("guard coverage", () => {
     }
     // Only async functions may be exported from a "use server" file (anything else would be a bug).
     expect(src).not.toMatch(/^export (const|function |class )/m);
+  });
+
+  it("never uses the admin's donor preview outside the donor pages, so a preview can't act for a donor", () => {
+    const users = walk("src").filter((f) => readFileSync(f, "utf8").includes("requireDonorView("));
+    for (const f of users) expect(f).toMatch(/^src\/(app\/donor\/.*(page|layout)\.tsx|server\/auth\/guards\.ts)$/);
+    expect(users.length).toBeGreaterThan(1);
   });
 
   it("export route checks for an active admin", () => {

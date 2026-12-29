@@ -1,8 +1,10 @@
-import { ChevronRight, MailCheck, MailQuestion } from "lucide-react";
+import { ChevronRight, Eye, MailCheck, MailQuestion } from "lucide-react";
 import Link from "next/link";
 
 import { VariesBadge } from "@/components/varies-badge";
 import { formatTaka } from "@/lib/money";
+import { Button } from "@/components/ui/button";
+import { viewAsDonorAction } from "@/server/actions/view-as";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 
@@ -50,6 +52,10 @@ export default async function UsersPage() {
       <Section title={`Active donors (${active.length})`} dot={STATUS.ACTIVE.dot} empty="No active donors yet.">
         {active.map((u) => (
           <Row key={u.id} user={u} detail={`${u.amountVaries ? "about " : ""}${u.defaultAmount ? formatTaka(u.defaultAmount) : "—"}/month · since ${date(u.approvedAt)}`}>
+            <form action={viewAsDonorAction}>
+              <input type="hidden" name="userId" value={u.id} />
+              <Button type="submit" size="sm" variant="outline" aria-label={`View as ${u.name}`}><Eye /> View as donor</Button>
+            </form>
             <DeactivateForm userId={u.id} />
           </Row>
         ))}

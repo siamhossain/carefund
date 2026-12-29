@@ -10,7 +10,7 @@ import { formatTaka } from "@/lib/money";
 import { addMonths, currentPeriod, formatPeriod, periodLabel } from "@/lib/period";
 import { periodSchema } from "@/lib/validation/receipts";
 import { beforeStart, startLabel } from "@/lib/start-month";
-import { requireActiveDonor } from "@/server/auth/guards";
+import { requireDonorView } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { paidRatio } from "@/server/services/contributions";
 import { monthReport } from "@/server/services/reports";
@@ -23,7 +23,7 @@ const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2
 
 /** Read-only: who has paid for a month. Names and amounts only, no contact details. */
 export default async function DonorsPage({ searchParams }: PageProps<"/donor/donors">) {
-  const { user } = await requireActiveDonor();
+  const { user } = await requireDonorView();
   const q = await searchParams;
   const parsed = periodSchema.safeParse(typeof q.period === "string" ? q.period : "");
   const now = currentPeriod();

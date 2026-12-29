@@ -12,7 +12,7 @@ import { formatTaka } from "@/lib/money";
 import { currentPeriod, periodLabel } from "@/lib/period";
 import { beforeStart, startLabel } from "@/lib/start-month";
 import { confirmDonationAction } from "@/server/actions/contributions";
-import { requireActiveDonor } from "@/server/auth/guards";
+import { requireDonorView } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { type DonorMonth, donorMonths, generateMonth, paidRatio } from "@/server/services/contributions";
 import { fundSummary } from "@/server/services/reports";
@@ -26,7 +26,7 @@ const t = (d: { toFixed(n: number): string }) => formatTaka(d.toFixed(2));
 
 /** Donor home: this month's donation, shortcuts to every screen, then the fund's balances. */
 export default async function DonorHome() {
-  const { user } = await requireActiveDonor(); // layouts don't protect pages on their own
+  const { user, preview } = await requireDonorView(); // layouts don't protect pages on their own
   await generateMonth(db, { userId: user.id }); // idempotent: make sure this month exists
   const [months, summary] = await Promise.all([donorMonths(db, user.id), fundSummary(db)]);
   const period = currentPeriod();
@@ -46,8 +46,8 @@ export default async function DonorHome() {
         <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Hello, {user.name.split(" ")[0]} 👋</h1>
       </div>
 
-      {/* Your donation this month */}
-      {thisMonth ? <ThisMonth month={thisMonth} /> : beforeStart(period) ? (
+      {/* Your donation this month. An admin preview (`inert`) shows the buttons but can't press them. */}
+      {thisMonth ? <div inert={preview}><ThisMonth month={thisMonth} /></div> : beforeStart(period) ? (
         <section className="glass flex items-start gap-4 p-4 sm:p-5">
           <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-teal-400/12 text-teal-300 ring-1 ring-teal-300/30">
             <CalendarClock className="size-5" />
@@ -77,7 +77,7 @@ export default async function DonorHome() {
       </nav>
 
       {/* Shown only after the page loads (browser checks), so they sit below the tiles: nothing visible jumps. */}
-      <div className="mt-4 grid gap-4 empty:hidden">
+      <div inert={preview} className="mt-4 grid gap-4 empty:hidden">
         <InstallApp />
         {process.env.VAPID_PUBLIC_KEY && <NotificationToggle publicKey={process.env.VAPID_PUBLIC_KEY} />}
       </div>
