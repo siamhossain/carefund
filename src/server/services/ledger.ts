@@ -1,5 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 
+import { startInstant, startLabel, startPeriod } from "@/lib/start-month";
+
 import { ServiceError } from "./errors";
 
 type Tx = Prisma.TransactionClient;
@@ -13,13 +15,13 @@ export type AccountCollection = {
 
 /**
  * Fund accounts (bKash, bank…) only track WHERE donations came in: each account's figure is the
- * money received into it (non-voided receipts). Expenses come out of the fund as a whole and are
+ * money received into it (non-voided receipts since the fund's start). Expenses come out of the fund as a whole and are
  * not tied to an account, so nothing here is a spendable balance.
  */
 export async function accountCollections(db: Pick<PrismaClient, "$queryRaw"> | Tx): Promise<AccountCollection[]> {
   const rows = await db.$queryRaw<(Omit<AccountCollection, "collected"> & { collected: Prisma.Decimal | string })[]>`
     SELECT a.id, a.name, a.type, a.active,
-      COALESCE((SELECT SUM(amount) FROM "Receipt" WHERE "accountId" = a.id AND "voidedAt" IS NULL), 0) AS collected,
+      COALESCE((SELECT SUM(amount) FROM "Receipt" WHERE "accountId" = a.id AND "voidedAt" IS NULL AND "receivedAt" >= ${startInstant()}), 0) AS collected,
       (EXISTS (SELECT 1 FROM "Receipt" WHERE "accountId" = a.id)
         OR EXISTS (SELECT 1 FROM "Expense" WHERE "accountId" = a.id)
         OR EXISTS (SELECT 1 FROM "Transfer" WHERE "fromAccountId" = a.id OR "toAccountId" = a.id)) AS used
@@ -47,7 +49,7 @@ export async function collectedByType(db: Pick<PrismaClient, "$queryRaw">, perio
       COALESCE(SUM(r.amount), 0) AS total,
       COALESCE(SUM(r.amount) FILTER (WHERE r."receivedAt" >= ${from} AND r."receivedAt" < ${to}), 0) AS month
     FROM "Receipt" r JOIN "FundAccount" a ON a.id = r."accountId"
-    WHERE r."voidedAt" IS NULL
+    WHERE r."voidedAt" IS NULL AND r."receivedAt" >= ${startInstant()}
     GROUP BY a.type`;
   const zero = new Prisma.Decimal(0);
   return (["BKASH", "BANK", "CASH", "OTHER"] as const)
@@ -113,7 +115,8 @@ export function deleteAccount(db: Db, actorId: string, accountId: string) {
 
 export type ExpenseInput = { amount: string; date: Date; description: string; category: string; reference: string | null };
 
-export function recordExpense(db: Db, actorId: string, input: ExpenseInput) {
+export async function recordExpense(db: Db, actorId: string, input: ExpenseInput) {
+  if (input.date < startPeriod()) throw new ServiceError(`The fund starts in ${startLabel()}. Expenses before that can't be recorded.`);
   return db.$transaction(async (tx) => {
     const expense = await tx.expense.create({ data: { ...input, recordedById: actorId } });
     await audit(tx, actorId, "EXPENSE_RECORDED", "Expense", expense.id, {

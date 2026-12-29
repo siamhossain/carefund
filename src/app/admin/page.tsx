@@ -11,6 +11,7 @@ import { currentPeriod, periodLabel } from "@/lib/period";
 import { generateMonthAction, sendRemindersNowAction } from "@/server/actions/contributions";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
+import { beforeStart, startLabel } from "@/lib/start-month";
 import { unpaidDonors } from "@/server/reminders";
 import { generateMonth } from "@/server/services/contributions";
 import { collectedByType } from "@/server/services/ledger";
@@ -71,6 +72,12 @@ export default async function AdminDashboard() {
           <ActionButton action={generateMonthAction} label="Refresh this month's dues" pendingLabel="Refreshing…" size="sm" />
         </div>
       </PageHeader>
+
+      {beforeStart(period) && (
+        <p className="mb-4 rounded-xl bg-sky-400/12 px-4 py-3 text-sm text-sky-300 ring-1 ring-sky-300/30">
+          The fund starts in <b>{startLabel()}</b>. You can approve donors now; dues, reminders and totals begin then.
+        </p>
+      )}
 
       <FundSummaryCards
         summary={summary}

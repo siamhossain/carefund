@@ -94,6 +94,9 @@ Prisma 7 · Better Auth · Zod · Brevo (email) · Web Push · Vitest (against a
 - Each month's dues are created automatically (when a dashboard opens, and by the daily reminder job).
   The amount is copied from the donor's monthly amount at that moment.
 - A payment pays a month only up to what is owed. Anything extra stays on the receipt as credit.
+- **Official start month: January 2027** (`src/lib/start-month.ts`). Donors can register, be approved and
+  look around earlier, but nothing dated before it counts: no dues, reminders, payments or expenses.
+  `FUND_START_MONTH` overrides it, e.g. on a development site.
 - One waiting confirmation per donor per month.
 - Balances are always calculated, never stored. Receipts are voided rather than edited.
 - Every change is written to an append-only **audit log**.
@@ -160,6 +163,7 @@ fictional data (it wipes the database first).
 | `BETTER_AUTH_SECRET` | Signing sessions (`openssl rand -base64 32`) |
 | `BETTER_AUTH_URL` | The site's address, e.g. `https://carefund-zeta.vercel.app` |
 | `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME` | Sending email (sender verified in Brevo) |
+| `FUND_START_MONTH` | Optional: overrides the official start month (`2027-01`) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Phone notifications (`npx web-push generate-vapid-keys`) |
 | `CRON_SECRET` | Protects the daily reminder job (Vercel only) |
 

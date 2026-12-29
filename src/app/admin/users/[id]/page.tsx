@@ -10,6 +10,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { formatDate } from "@/lib/date";
 import { formatTaka } from "@/lib/money";
 import { currentPeriod, formatPeriod, periodLabel } from "@/lib/period";
+import { notBeforeStart } from "@/lib/start-month";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { paidRatio } from "@/server/services/contributions";
@@ -65,7 +66,7 @@ export default async function DonorDetailPage({ params, searchParams }: PageProp
 
       {user.status === "ACTIVE" && <AmountVariesCard userId={user.id} on={user.amountVaries} />}
 
-      <MonthRangeFilter base={`/admin/users/${user.id}`} range={range} start={user.approvedAt && currentPeriod(user.approvedAt)} className="mb-4" />
+      <MonthRangeFilter base={`/admin/users/${user.id}`} range={range} start={user.approvedAt && notBeforeStart(currentPeriod(user.approvedAt))} className="mb-4" />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile icon={Wallet} tone="sky" label="Total donation" value={t(totals.expected)} />

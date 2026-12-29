@@ -9,6 +9,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { formatDate } from "@/lib/date";
 import { formatTaka } from "@/lib/money";
 import { currentPeriod, periodLabel } from "@/lib/period";
+import { beforeStart, notBeforeStart, startLabel } from "@/lib/start-month";
 import { requireActiveDonor } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { donorMonths, paidRatio } from "@/server/services/contributions";
@@ -67,20 +68,20 @@ export default async function DonorHistoryPage({ params, searchParams }: PagePro
         ].filter(Boolean).join(" · ")}
       />
 
-      <MonthRangeFilter base={`/donor/donors/${user.id}`} range={range} start={user.approvedAt && currentPeriod(user.approvedAt)} />
+      <MonthRangeFilter base={`/donor/donors/${user.id}`} range={range} start={user.approvedAt && notBeforeStart(currentPeriod(user.approvedAt))} />
 
       <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile detail icon={CalendarDays} tone="teal" valueClass="text-teal-300" label={`${periodLabel(now)} donation`}
           value={!thisMonth ? "—" : thisMonth.amountVaries && thisMonth.paid.lte(0) ? "Varies" : t(thisMonth.expected)}
-          hint={!thisMonth ? "No donation this month"
+          hint={!thisMonth ? (beforeStart(now) ? `Starts in ${startLabel()}` : "No donation this month")
             : thisMonth.status === "PAID" ? "Paid in full ✓"
             : thisMonth.paid.gt(0) ? `Paid ${t(thisMonth.paid)}\nDue ${t(thisMonthDue)}`
             : thisMonth.amountVaries ? "Not paid yet"
             : `Not paid yet\nDue ${t(thisMonthDue)}`} />
         <StatTile detail icon={HandCoins} tone="green" valueClass="text-green-300" label="Paid" value={t(totals.paid)}
-          hint={`${span}\nof ${t(totals.expected)} donation`} />
+          hint={months.length ? `${span}\nof ${t(totals.expected)} donation` : "Nothing yet"} />
         <StatTile detail icon={PiggyBank} tone="blue" valueClass={totals.outstanding.gt(0) ? "text-amber-300" : "text-green-300"} label="Due" value={t(totals.outstanding)}
-          hint={dueMonths.length ? dueList : `Nothing due for ${span}`} />
+          hint={dueMonths.length ? dueList : months.length ? `Nothing due for ${span}` : "Nothing due"} />
         <StatTile detail icon={CalendarRange} tone="sky" valueClass="text-sky-300" label={`Year ${now.getUTCFullYear()} total`} value={t(sum(year, (m) => m.paid))}
           hint={`paid of ${t(sum(year, (m) => m.expected))} donation`} />
       </div>

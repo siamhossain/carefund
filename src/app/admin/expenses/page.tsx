@@ -3,6 +3,7 @@ import { formatTaka } from "@/lib/money";
 import { todayInDhaka } from "@/lib/period";
 import { EXPENSE_CATEGORIES } from "@/lib/validation/ledger";
 import { recordExpenseAction } from "@/server/actions/ledger";
+import { startPeriod } from "@/lib/start-month";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { Pagination, pageFrom } from "@/components/ui-kit";
@@ -49,6 +50,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/admin/e
                 <span className="tabular-nums font-medium">{formatTaka(e.amount)}</span> {e.description}
                 <div className="text-muted-foreground">
                   {formatDate(e.date, "UTC")} · {e.category}{e.reference ? ` · ${e.reference}` : ""}
+                  {e.date < startPeriod() && <span className="text-amber-300"> · before the start, not counted</span>}
                 </div>
               </div>
               <DeleteExpense id={e.id} summary={`${formatTaka(e.amount)} · ${e.description}`} />

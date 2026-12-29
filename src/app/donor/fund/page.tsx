@@ -6,7 +6,8 @@ import { Panel, ProgressBar, StatTile } from "@/components/ui-kit";
 import { Prisma } from "@/generated/prisma/client";
 import { formatDate } from "@/lib/date";
 import { formatTaka } from "@/lib/money";
-import { periodLabel } from "@/lib/period";
+import { currentPeriod, periodLabel } from "@/lib/period";
+import { beforeStart, startLabel } from "@/lib/start-month";
 import { requireActiveDonor } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { fundOverview } from "@/server/services/reports";
@@ -27,7 +28,7 @@ export default async function FundPage({ searchParams }: PageProps<"/donor/fund"
 
   return (
     <>
-      <ScreenHeader title="Fund history" subtitle={fund.since ? `Raised and spent since ${periodLabel(fund.since)} · view only` : "Nothing has been recorded yet."} />
+      <ScreenHeader title="Fund history" subtitle={fund.since ? `Raised and spent since ${periodLabel(fund.since)} · view only` : beforeStart(currentPeriod()) ? `Starts in ${startLabel()}` : "Nothing has been recorded yet."} />
 
       <MonthRangeFilter base="/donor/fund" range={range} start={fund.since} />
 

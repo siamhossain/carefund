@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { currentPeriod, formatPeriod } from "@/lib/period";
+import { beforeStart, notBeforeStart, startLabel, startPeriod } from "@/lib/start-month";
 
 import { ServiceError } from "./errors";
 
@@ -26,12 +27,13 @@ export function paidRatio(m: { expected: Prisma.Decimal; paid: Prisma.Decimal; a
 /**
  * Create the month's obligations for ACTIVE donors approved on or before that month, snapshotting
  * each donor's current default amount ("amount varies" donors start at 0: nothing is due). Idempotent (UNIQUE(userId, period) + skipDuplicates).
- * Never backfills: only the given period is created.
+ * Nothing is created before the fund's start month. Never backfills: only the given period is created.
  */
 export async function generateMonth(
   db: Db,
   { period = currentPeriod(), userId, actorId = null }: { period?: Date; userId?: string; actorId?: string | null } = {},
 ) {
+  if (beforeStart(period)) return 0;
   const nextMonth = new Date(Date.UTC(period.getUTCFullYear(), period.getUTCMonth() + 1, 1));
   const DHAKA_OFFSET_MS = 6 * 3_600_000;
   const donors = await db.user.findMany({
@@ -77,7 +79,7 @@ export type DonorMonth = {
 export async function donorMonths(
   db: Pick<PrismaClient, "monthlyContribution" | "donationConfirmation">, userId: string, range: { from?: Date; to?: Date } = {},
 ): Promise<DonorMonth[]> {
-  const period = range.from || range.to ? { gte: range.from, lte: range.to } : undefined;
+  const period = { gte: range.from ? notBeforeStart(range.from) : startPeriod(), lte: range.to };
   const [months, confirmations] = await Promise.all([
     db.monthlyContribution.findMany({
       where: { userId, period },
@@ -117,6 +119,7 @@ export async function donorMonths(
  */
 export async function confirmDonation(db: Db, userId: string, now = new Date()) {
   const period = currentPeriod(now);
+  if (beforeStart(period)) throw new ServiceError(`Donations start in ${startLabel()}. Nothing is due yet.`);
   await generateMonth(db, { period, userId }); // make sure this month's obligation exists
 
   const month = (await donorMonths(db, userId)).find((m) => m.period.getTime() === period.getTime());

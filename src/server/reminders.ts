@@ -2,6 +2,7 @@ import "server-only";
 
 import { Prisma, type PrismaClient, type ReminderChannel } from "@/generated/prisma/client";
 import { currentPeriod, formatPeriod, periodLabel, todayInDhaka } from "@/lib/period";
+import { beforeStart } from "@/lib/start-month";
 import { sendEmail } from "@/server/email";
 import { type ReminderData, type ReminderKind, reminderEmail, reminderMessage } from "@/server/emails/reminder";
 import { sendPush } from "@/server/push";
@@ -27,6 +28,7 @@ export type UnpaidDonor = { id: string; name: string; email: string } & Pick<Rem
  * waiting for verification are left out: they already said they paid.
  */
 export async function unpaidDonors(db: Db, period: Date): Promise<UnpaidDonor[]> {
+  if (beforeStart(period)) return [];
   const rows = await db.monthlyContribution.findMany({
     where: {
       period,

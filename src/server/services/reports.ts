@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { addMonths, currentPeriod, formatPeriod } from "@/lib/period";
+import { beforeStart, notBeforeStart, startInstant, startPeriod } from "@/lib/start-month";
 
 import { donorMonths, type PaymentStatus, paymentStatus } from "./contributions";
 import { ServiceError } from "./errors";
@@ -17,7 +18,7 @@ export type MonthRow = {
 };
 
 export async function monthReport(db: Db, period: Date) {
-  const [rows, confirmations] = await Promise.all([
+  const [rows, confirmations] = beforeStart(period) ? [[], []] : await Promise.all([
     db.monthlyContribution.findMany({
       where: { period },
       orderBy: { user: { name: "asc" } },
@@ -74,6 +75,8 @@ export function overrideExpected(
 
 // ─── Date-range report ───────────────────────────────────────────────────────
 
+const later = (a: Date, b: Date) => (a > b ? a : b);
+
 /** Inclusive Asia/Dhaka date range given as "YYYY-MM-DD" strings. */
 export async function rangeReport(db: Db, from: string, to: string) {
   const dayMs = 86_400_000;
@@ -82,7 +85,7 @@ export async function rangeReport(db: Db, from: string, to: string) {
   const receiptsTo = new Date(new Date(`${to}T00:00:00+06:00`).getTime() + dayMs);
   const [receipts, expenses] = await Promise.all([
     db.receipt.findMany({
-      where: { voidedAt: null, receivedAt: { gte: receiptsFrom, lt: receiptsTo } },
+      where: { voidedAt: null, receivedAt: { gte: later(receiptsFrom, startInstant()), lt: receiptsTo } },
       orderBy: { receivedAt: "asc" },
       select: {
         receivedAt: true, amount: true, channel: true, reference: true,
@@ -91,7 +94,7 @@ export async function rangeReport(db: Db, from: string, to: string) {
       },
     }),
     db.expense.findMany({
-      where: { voidedAt: null, date: { gte: new Date(`${from}T00:00:00Z`), lte: new Date(`${to}T00:00:00Z`) } },
+      where: { voidedAt: null, date: { gte: later(new Date(`${from}T00:00:00Z`), startPeriod()), lte: new Date(`${to}T00:00:00Z`) } },
       orderBy: { date: "asc" },
       select: { date: true, amount: true, category: true, description: true, reference: true },
     }),
@@ -136,9 +139,10 @@ export async function donorHistory(
   });
   if (!user) return null;
 
-  const receivedAt = range.from || range.to
-    ? { gte: range.from && periodStart(range.from), lt: range.to && periodStart(addMonths(range.to, 1)) }
-    : undefined;
+  const receivedAt = {
+    gte: range.from ? periodStart(notBeforeStart(range.from)) : startInstant(),
+    lt: range.to && periodStart(addMonths(range.to, 1)),
+  };
   const [months, receipts, live] = await Promise.all([
     donorMonths(db, userId, range),
     db.receipt.findMany({
@@ -151,7 +155,7 @@ export async function donorHistory(
       },
     }),
     db.receipt.findMany({
-      where: { userId, voidedAt: null },
+      where: { userId, voidedAt: null, receivedAt: { gte: startInstant() } },
       select: { amount: true, allocations: { select: { amount: true } } },
     }),
   ]);
@@ -180,17 +184,18 @@ export type FundMonth = {
 /**
  * Money in (receipts, by the Dhaka month they arrived) and out (expenses, by their date) per month,
  * plus dues vs collected. All-time totals ignore the range; months and expenses follow it.
- * Voided rows are excluded everywhere.
+ * Voided rows, and anything before the fund's start month, are excluded everywhere.
  */
 export async function fundOverview(db: Db, range: { from?: Date; to?: Date } = {}, now = new Date()) {
   const [receipts, expenses, contributions] = await Promise.all([
-    db.receipt.findMany({ where: { voidedAt: null }, select: { amount: true, receivedAt: true } }),
+    db.receipt.findMany({ where: { voidedAt: null, receivedAt: { gte: startInstant() } }, select: { amount: true, receivedAt: true } }),
     db.expense.findMany({
-      where: { voidedAt: null },
+      where: { voidedAt: null, date: { gte: startPeriod() } },
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       select: { id: true, amount: true, date: true, category: true, description: true },
     }),
     db.monthlyContribution.findMany({
+      where: { period: { gte: startPeriod() } },
       select: { period: true, expectedAmount: true, allocations: { where: { receipt: { voidedAt: null } }, select: { amount: true } } },
     }),
   ]);

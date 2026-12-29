@@ -7,6 +7,7 @@ import { CsvLink } from "@/components/ui-kit";
 import { formatTaka } from "@/lib/money";
 import { currentPeriod, formatPeriod, periodLabel } from "@/lib/period";
 import { periodSchema } from "@/lib/validation/receipts";
+import { beforeStart, startLabel } from "@/lib/start-month";
 import { VariesBadge } from "@/components/varies-badge";
 import { overrideExpectedAction } from "@/server/actions/reports";
 import { requireAdmin } from "@/server/auth/guards";
@@ -47,7 +48,7 @@ export default async function MonthPage({ searchParams }: PageProps<"/admin/mont
       <p className="text-sm text-muted-foreground">{counts.PAID} paid · {counts.PARTIAL} partial · {counts.UNPAID} unpaid</p>
 
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No obligations for this month.</p>
+        <p className="text-sm text-muted-foreground">{beforeStart(period) ? `The fund starts in ${startLabel()}, so nothing is due for this month.` : "No obligations for this month."}</p>
       ) : (
         <ul className="glass divide-y divide-ink/10 overflow-hidden">
           {rows.map((r) => (

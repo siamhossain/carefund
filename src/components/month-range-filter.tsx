@@ -35,6 +35,7 @@ export function MonthRangeFilter({ base, range, start, className = "" }: {
   base: string; range: MonthRange; start?: Date | null; className?: string;
 }) {
   const now = currentPeriod();
+  const first = start && start < now ? start : now; // before the fund's start month there is no earlier month
   const link = (f?: Date, t?: Date) => {
     const p = new URLSearchParams();
     if (f) p.set("from", formatPeriod(f));
@@ -54,7 +55,7 @@ export function MonthRangeFilter({ base, range, start, className = "" }: {
     <Panel className={className}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <form action={base} className="flex flex-wrap items-end gap-2">
-          <Field label="From month"><TextInput key={`from-${current}`} name="from" type="month" defaultValue={formatPeriod(range.from ?? start ?? now)} /></Field>
+          <Field label="From month"><TextInput key={`from-${current}`} name="from" type="month" defaultValue={formatPeriod(range.from ?? first)} /></Field>
           <Field label="To month"><TextInput key={`to-${current}`} name="to" type="month" defaultValue={formatPeriod(range.to ?? now)} /></Field>
           <Button type="submit" size="sm">Apply</Button>
         </form>

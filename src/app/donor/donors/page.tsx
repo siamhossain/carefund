@@ -9,6 +9,7 @@ import { Panel, ProgressBar } from "@/components/ui-kit";
 import { formatTaka } from "@/lib/money";
 import { addMonths, currentPeriod, formatPeriod, periodLabel } from "@/lib/period";
 import { periodSchema } from "@/lib/validation/receipts";
+import { beforeStart, startLabel } from "@/lib/start-month";
 import { requireActiveDonor } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { paidRatio } from "@/server/services/contributions";
@@ -71,7 +72,7 @@ export default async function DonorsPage({ searchParams }: PageProps<"/donor/don
 
       <Panel title={`${rows.length} donor${rows.length === 1 ? "" : "s"}`} className="mt-4">
         {rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No donations were due this month.</p>
+          <p className="text-sm text-muted-foreground">{beforeStart(period) ? `Donations start in ${startLabel()}. Donors will be listed here then.` : "No donations were due this month."}</p>
         ) : (
           <ul className="grid gap-2">
             {rows.map((r) => {

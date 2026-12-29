@@ -1,4 +1,4 @@
-import { ArrowRight, ChartColumn, ChevronRight, CircleCheck, Clock, HandHeart, Info, ReceiptText, Send, Users } from "lucide-react";
+import { ArrowRight, CalendarClock, ChartColumn, ChevronRight, CircleCheck, Clock, HandHeart, Info, ReceiptText, Send, Users } from "lucide-react";
 import Link from "next/link";
 
 import { ActionButton } from "@/components/action-button";
@@ -10,6 +10,7 @@ import { ProgressBar } from "@/components/ui-kit";
 import { Prisma } from "@/generated/prisma/client";
 import { formatTaka } from "@/lib/money";
 import { currentPeriod, periodLabel } from "@/lib/period";
+import { beforeStart, startLabel } from "@/lib/start-month";
 import { confirmDonationAction } from "@/server/actions/contributions";
 import { requireActiveDonor } from "@/server/auth/guards";
 import { db } from "@/server/db";
@@ -46,7 +47,19 @@ export default async function DonorHome() {
       </div>
 
       {/* Your donation this month */}
-      {thisMonth ? <ThisMonth month={thisMonth} /> : <p className="glass p-4 text-sm">No donation is due this month.</p>}
+      {thisMonth ? <ThisMonth month={thisMonth} /> : beforeStart(period) ? (
+        <section className="glass flex items-start gap-4 p-4 sm:p-5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-teal-400/12 text-teal-300 ring-1 ring-teal-300/30">
+            <CalendarClock className="size-5" />
+          </span>
+          <div>
+            <h2 className="text-lg font-semibold">Starts in {startLabel()}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Your first donation is for {startLabel().split(" ")[0]}. Nothing is due now.
+            </p>
+          </div>
+        </section>
+      ) : <p className="glass p-4 text-sm">No donation is due this month.</p>}
 
       {/* Shortcuts, like app icons */}
       <nav aria-label="Donor menu" className="mt-4 grid grid-cols-3 gap-3">

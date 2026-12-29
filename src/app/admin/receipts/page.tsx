@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Pagination, pageFrom } from "@/components/ui-kit";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { applyCreditAction, deleteVoidedReceiptAction, recordReceiptAction, voidReceiptAction } from "@/server/actions/receipts";
+import { startInstant } from "@/lib/start-month";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { formatDate } from "@/lib/date";
@@ -89,6 +90,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/admin/r
                     <div className="text-sm text-muted-foreground">
                       {formatDate(r.receivedAt)} · {r.account.name}
                       {r.reference ? ` · ${r.reference}` : ""}
+                      {r.receivedAt < startInstant() && <span className="text-amber-300"> · before the start, not counted</span>}
                     </div>
                     <div className="text-sm text-muted-foreground">
                       {r.allocations.length

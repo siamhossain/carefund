@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { formatPeriod, periodLabel } from "@/lib/period";
+import { beforeStart, startInstant, startLabel } from "@/lib/start-month";
 
 import { ServiceError } from "./errors";
 
@@ -59,9 +60,17 @@ async function channelFor(tx: Tx, accountId: string) {
   return a.type === "BKASH" || a.type === "CASH" ? a.type : "BANK";
 }
 
+/** Neither the money nor the month it is for may be earlier than the fund's start. */
+function checkStart(receivedAt: Date, period: Date) {
+  if (receivedAt < startInstant() || beforeStart(period)) {
+    throw new ServiceError(`The fund starts in ${startLabel()}. Payments before that can't be recorded.`);
+  }
+}
+
 async function createReceipt(
   tx: Tx, actorId: string, userId: string, period: Date, input: ReceiptInput, confirmationId: string | null, action: string,
 ) {
+  checkStart(input.receivedAt, period);
   const channel = await channelFor(tx, input.accountId);
   const contributionId = await contributionFor(tx, userId, period);
   const receipt = await tx.receipt.create({
@@ -226,9 +235,10 @@ export function applyCredit(db: Db, actorId: string, receiptId: string, period: 
     await tx.$queryRaw`SELECT id FROM "Receipt" WHERE id = ${receiptId} FOR UPDATE`;
     const r = await tx.receipt.findUnique({
       where: { id: receiptId },
-      select: { userId: true, amount: true, voidedAt: true, allocations: { select: { amount: true } } },
+      select: { userId: true, amount: true, receivedAt: true, voidedAt: true, allocations: { select: { amount: true } } },
     });
     if (!r || r.voidedAt) throw new ServiceError("Receipt not found or voided.");
+    checkStart(r.receivedAt, period);
     const credit = r.allocations.reduce((s, a) => s.minus(a.amount), r.amount);
     if (credit.lte(0)) throw new ServiceError("This receipt has no unallocated credit.");
     await noWaitingConfirmation(tx, r.userId, period);
