@@ -6,9 +6,9 @@
 
 ## 1️⃣ Join (one time)
 1. Open the link in **Chrome** (Android) or **Safari** (iPhone).
-2. Tap **Register**. Enter your name, email, mobile number and monthly amount.
+2. Tap **Register**. Enter your name, email, mobile number and monthly amount. Sending from abroad, so the amount changes? Tick **My amount may change each month**.
 3. Open your **email** and tap **Confirm my email**. Can't find it? Check **Spam** and mark it **Not spam**.
-4. Wait for the admin to **approve** you, then **Sign in** with your **email or mobile number**.
+4. Wait for the **"You're approved" email**, then **Sign in** with your **email or mobile number**.
 
 ## 2️⃣ Install the app (30 seconds)
 **Android (Chrome)**
@@ -22,7 +22,9 @@
 
 ✅ Now open CareFund from the **icon on your phone**, like any app. No need to type the link again.
 
-## 3️⃣ Every month
+## 3️⃣ Every month (from January 2027)
+The first donation is for **January 2027**. Before that nothing is due, and the Confirm button isn't shown.
+
 1. **Pay** by bKash, bank or cash, as usual.
 2. Open CareFund and tap **Confirm my donation**.
 3. The admin checks it. You get a **"Payment received" email** (your receipt) ✓
