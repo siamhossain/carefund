@@ -6,7 +6,10 @@ import { periodSchema } from "@/lib/validation/receipts";
 import { Button } from "@/components/ui/button";
 import { Pagination, pageFrom } from "@/components/ui-kit";
 import { ConfirmDelete } from "@/components/confirm-delete";
-import { applyCreditAction, deleteVoidedReceiptAction, recordReceiptAction, voidReceiptAction } from "@/server/actions/receipts";
+import { EditDialog } from "@/components/edit-dialog";
+import {
+  applyCreditAction, changeReceiptAccountAction, deleteVoidedReceiptAction, recordReceiptAction, voidReceiptAction,
+} from "@/server/actions/receipts";
 import { startInstant } from "@/lib/start-month";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
@@ -40,7 +43,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/admin/r
       skip, take: PER_PAGE,
       select: {
         id: true, amount: true, receivedAt: true, channel: true, reference: true, voidedAt: true, voidReason: true,
-        confirmationId: true, user: { select: { name: true } }, account: { select: { name: true } },
+        confirmationId: true, accountId: true, user: { select: { name: true } }, account: { select: { name: true } },
         allocations: { select: { amount: true, contribution: { select: { period: true } } } },
       },
     }),
@@ -81,6 +84,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/admin/r
           {receipts.map((r) => {
             const allocated = r.allocations.reduce((s, a) => s.plus(a.amount), new Prisma.Decimal(0));
             const credit = r.amount.minus(allocated);
+            const otherAccounts = accounts.filter((a) => a.id !== r.accountId);
             return (
               <li key={r.id} className="grid gap-2 p-3">
                 <div className="flex flex-wrap justify-between gap-2">
@@ -108,6 +112,20 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/admin/r
                   )}
                   {!r.voidedAt && (
                     <div className="grid gap-2">
+                      {otherAccounts.length > 0 && (
+                        <div>
+                          <EditDialog action={changeReceiptAccountAction} hidden={{ receiptId: r.id }} label="Change account"
+                            ariaLabel={`Change account of ${r.user.name}'s payment`} title="Change account">
+                            <p className="text-sm text-muted-foreground">
+                              <span className="font-medium text-foreground">{r.user.name} · {formatTaka(r.amount)}</span> is in {r.account.name} now.
+                            </p>
+                            <Field label="Move to"><Select name="accountId" options={otherAccounts.map((a) => ({ value: a.id, label: a.name }))} /></Field>
+                            <p className="text-xs text-muted-foreground">
+                              Nothing else about the payment changes, and the donor gets no email. The old entry stays in this list, crossed out.
+                            </p>
+                          </EditDialog>
+                        </div>
+                      )}
                       {credit.gt(0) && (
                         <ActionForm action={applyCreditAction} submit="Apply credit" hidden={{ receiptId: r.id }}>
                           <Field label="To month"><TextInput name="period" type="month" max={thisMonth} required /></Field>

@@ -164,6 +164,44 @@ export function voidReceipt(db: Db, actorId: string, receiptId: string, reason: 
 }
 
 /**
+ * Move a receipt recorded into the wrong account to the right one. Receipts can't be edited, so this
+ * voids it and records an identical one (same donor, amount, date, reference, confirmation and months)
+ * in one step: the month stays paid and the confirmation stays verified throughout.
+ */
+export function changeReceiptAccount(db: Db, actorId: string, receiptId: string, accountId: string) {
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Receipt" WHERE id = ${receiptId} FOR UPDATE`;
+    const old = await tx.receipt.findUnique({
+      where: { id: receiptId },
+      include: { account: { select: { name: true } }, allocations: { select: { contributionId: true, amount: true } } },
+    });
+    if (!old || old.voidedAt) throw new ServiceError("Receipt not found or already voided.");
+    if (old.accountId === accountId) throw new ServiceError("This payment is already in that account.");
+    const channel = await channelFor(tx, accountId);
+    const { name } = await tx.fundAccount.findUniqueOrThrow({ where: { id: accountId }, select: { name: true } });
+
+    await tx.receipt.update({
+      where: { id: receiptId },
+      data: { voidedAt: new Date(), voidedById: actorId, voidReason: `Account changed to ${name}` },
+    });
+    const receipt = await tx.receipt.create({
+      data: {
+        userId: old.userId, accountId, channel, amount: old.amount, receivedAt: old.receivedAt,
+        reference: old.reference, confirmationId: old.confirmationId, recordedById: actorId,
+      },
+    });
+    for (const a of old.allocations) await tx.receiptAllocation.create({ data: { ...a, receiptId: receipt.id } });
+    await tx.auditLog.create({
+      data: {
+        actorId, action: "RECEIPT_ACCOUNT_CHANGED", entityType: "Receipt", entityId: receipt.id,
+        before: { receiptId, accountId: old.accountId, account: old.account.name }, after: { accountId, account: name },
+      },
+    });
+    return receipt;
+  });
+}
+
+/**
  * Delete a receipt that was already voided (it no longer counts anywhere), with its old
  * allocations, to tidy the list. Live receipts can't be deleted: void them first. Audited.
  */

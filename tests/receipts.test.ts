@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { confirmDonation, donorMonths } from "@/server/services/contributions";
 import { collectedByType } from "@/server/services/ledger";
 import {
-  applyCredit, deleteVoidedReceipt, rejectConfirmation, recordReceipt, type ReceiptInput, undoVerification, verifyConfirmation, voidReceipt,
+  applyCredit, changeReceiptAccount, deleteVoidedReceipt, rejectConfirmation, recordReceipt, type ReceiptInput, undoVerification, verifyConfirmation, voidReceipt,
 } from "@/server/services/receipts";
 
 import { makeUser, resetDb, testDb } from "./helpers/db";
@@ -255,5 +255,62 @@ describe("paying the rest after a part payment", () => {
     await undoVerification(testDb, admin.id, second.id, "Second payment not received");
     expect(await month(DEC)).toMatchObject({ status: "PARTIAL" });
     expect((await month(DEC)).paid.toFixed(2)).toBe("400.00");
+  });
+});
+
+describe("changeReceiptAccount", () => {
+  const newBank = (active = true) => testDb.fundAccount.create({ data: { name: "Bank", type: "BANK", active } });
+  const live = () => testDb.receipt.findMany({ where: { voidedAt: null }, include: { allocations: true } });
+
+  it("moves the payment; the month stays paid, credit is kept and the confirmation stays verified", async () => {
+    const bank = await newBank();
+    const c = await confirm();
+    const { receipt: old } = await verifyConfirmation(testDb, admin.id, c.id, input("1300.00"));
+    await changeReceiptAccount(testDb, admin.id, old.id, bank.id);
+
+    const rows = await live();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      accountId: bank.id, channel: "BANK", confirmationId: c.id, reference: "TRX1", receivedAt: old.receivedAt, userId: DONOR,
+    });
+    expect([rows[0].amount.toFixed(2), rows[0].allocations.map((a) => a.amount.toFixed(2))]).toEqual(["1300.00", ["1000.00"]]);
+    expect((await month(DEC)).status).toBe("PAID");
+    expect((await testDb.donationConfirmation.findUniqueOrThrow({ where: { id: c.id } })).status).toBe("VERIFIED");
+    expect((await testDb.receipt.findUniqueOrThrow({ where: { id: old.id } })).voidReason).toBe("Account changed to Bank");
+    expect(await testDb.auditLog.count({ where: { action: "RECEIPT_ACCOUNT_CHANGED", entityId: rows[0].id } })).toBe(1);
+
+    // Undoing the verification afterwards still removes the money.
+    await undoVerification(testDb, admin.id, c.id, "not received");
+    expect(await live()).toEqual([]);
+  });
+
+  it("keeps an 'amount varies' month as it was, and credit applied to other months", async () => {
+    const bank = await newBank();
+    await testDb.monthlyContribution.update({ where: { userId_period: { userId: DONOR, period: NOV } }, data: { amountVaries: true, expectedAmount: "0.00" } });
+    const { receipt } = await recordReceipt(testDb, admin.id, DONOR, DEC, input("1700.00"));
+    await applyCredit(testDb, admin.id, receipt.id, NOV);
+    await changeReceiptAccount(testDb, admin.id, receipt.id, bank.id);
+    const months = await testDb.monthlyContribution.findMany({ where: { userId: DONOR }, orderBy: { period: "asc" } });
+    expect(months.map((m) => m.expectedAmount.toFixed(2))).toEqual(["700.00", "1000.00"]);
+    expect([(await month(NOV)).status, (await month(DEC)).status]).toEqual(["PAID", "PAID"]);
+  });
+
+  it("refuses the same account, an inactive one and a voided receipt, changing nothing", async () => {
+    const bank = await newBank(false);
+    const { receipt } = await recordReceipt(testDb, admin.id, DONOR, DEC, input("500.00"));
+    await expect(changeReceiptAccount(testDb, admin.id, receipt.id, receipt.accountId)).rejects.toThrow(/already in that account/);
+    await expect(changeReceiptAccount(testDb, admin.id, receipt.id, bank.id)).rejects.toThrow(/active fund account/);
+    expect((await live()).map((r) => r.id)).toEqual([receipt.id]);
+    await voidReceipt(testDb, admin.id, receipt.id, "wrong");
+    await testDb.fundAccount.update({ where: { id: bank.id }, data: { active: true } });
+    await expect(changeReceiptAccount(testDb, admin.id, receipt.id, bank.id)).rejects.toThrow(/already voided/);
+  });
+
+  it("two changes at once count the money only once", async () => {
+    const bank = await newBank();
+    const { receipt } = await recordReceipt(testDb, admin.id, DONOR, DEC, input("500.00"));
+    const results = await Promise.allSettled([1, 2].map(() => changeReceiptAccount(testDb, admin.id, receipt.id, bank.id)));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await live()).toHaveLength(1);
   });
 });

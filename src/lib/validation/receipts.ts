@@ -28,6 +28,7 @@ export const verifySchema = z.object({ confirmationId: id("a confirmation"), ...
 export const recordReceiptSchema = z.object({ userId: id("a donor"), period: periodSchema, ...receiptFields });
 export const rejectConfirmationSchema = z.object({ confirmationId: id("a confirmation"), reason: reasonSchema });
 export const voidReceiptSchema = z.object({ receiptId: id("a receipt"), reason: reasonSchema });
+export const changeReceiptAccountSchema = z.object({ receiptId: id("a receipt"), accountId: id("a fund account") });
 export const applyCreditSchema = z.object({ receiptId: id("a receipt"), period: periodSchema });
 
 /** "2026-12-01" date-only string (report ranges). */

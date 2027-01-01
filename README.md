@@ -70,6 +70,7 @@ Prisma 7 · Better Auth · Zod · Brevo (email) · Web Push · Vitest (against a
   - **Add a payment** a donor didn't confirm (cash, the rest of a part payment). It's blocked while
     a confirmation for that month is waiting;
   - month filter and pagination;
+  - **Change account** when a payment was recorded into the wrong one (the month stays paid, no email);
   - **Void** with a reason, then **Delete** voided receipts;
   - **Apply credit** from an overpayment to the current or an earlier month.
 - **Expenses**: record (category, description, amount, date, reference) and delete. Deletions are

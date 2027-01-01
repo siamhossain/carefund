@@ -3,12 +3,13 @@
 import { after } from "next/server";
 
 import {
-  applyCreditSchema, recordReceiptSchema, rejectConfirmationSchema, verifySchema, voidReceiptSchema,
+  applyCreditSchema, changeReceiptAccountSchema, recordReceiptSchema, rejectConfirmationSchema, verifySchema, voidReceiptSchema,
 } from "@/lib/validation/receipts";
 import { db } from "@/server/db";
 import { sendReceiptEmail } from "@/server/notify";
 import {
-  applyCredit, deleteVoidedReceipt, recordReceipt, rejectConfirmation, undoVerification, verifyConfirmation, voidReceipt,
+  applyCredit, changeReceiptAccount, deleteVoidedReceipt, recordReceipt, rejectConfirmation, undoVerification, verifyConfirmation,
+  voidReceipt,
 } from "@/server/services/receipts";
 
 import { idSchema } from "@/lib/validation/ledger";
@@ -53,6 +54,14 @@ export async function recordReceiptAction(_: ActionState, formData: FormData) {
 
 export async function voidReceiptAction(_: ActionState, formData: FormData) {
   return adminAction(voidReceiptSchema, formData, (actor, i) => voidReceipt(db, actor, i.receiptId, i.reason), "Voided.", paths);
+}
+
+/** No receipt email: the donor's payment itself hasn't changed. */
+export async function changeReceiptAccountAction(_: ActionState, formData: FormData) {
+  return adminAction(
+    changeReceiptAccountSchema, formData, (actor, i) => changeReceiptAccount(db, actor, i.receiptId, i.accountId),
+    "Account changed.", [...paths, "/admin/accounts"],
+  );
 }
 
 export async function applyCreditAction(_: ActionState, formData: FormData) {
