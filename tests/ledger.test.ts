@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { accountCollections, createAccount, deleteAccount, deleteExpense, recordExpense, setAccountActive, totalCollected } from "@/server/services/ledger";
+import { accountCollections, createAccount, deleteAccount, deleteExpense, recordExpense, setAccountActive, totalCollected, updateAccount } from "@/server/services/ledger";
 
 import { makeUser, resetDb, testDb } from "./helpers/db";
 
@@ -90,5 +90,35 @@ describe("accounts", () => {
   it("a voided receipt still counts as use", async () => {
     await receipt(bank.id, "10.00", true);
     await expect(deleteAccount(testDb, admin.id, bank.id)).rejects.toThrow(/Deactivate it instead/);
+  });
+});
+
+describe("updateAccount", () => {
+  const accountAudits = () => testDb.auditLog.findMany({ where: { action: "ACCOUNT_UPDATED" } });
+
+  it("changes the name and type, audited with the old values", async () => {
+    await updateAccount(testDb, admin.id, bank.id, { name: "Cash box", type: "CASH" });
+    expect(await testDb.fundAccount.findUnique({ where: { id: bank.id } })).toMatchObject({ name: "Cash box", type: "CASH", active: true });
+    expect(await accountAudits()).toMatchObject([{ before: { name: "Bank", type: "BANK" }, after: { name: "Cash box", type: "CASH" } }]);
+  });
+
+  it("refuses a name another account has, and a missing account", async () => {
+    await expect(updateAccount(testDb, admin.id, bank.id, { name: "bKash", type: "BANK" })).rejects.toThrow(/already exists/);
+    await expect(updateAccount(testDb, admin.id, "nope", { name: "New", type: "BANK" })).rejects.toThrow(/not found/);
+    expect(await accountAudits()).toEqual([]);
+  });
+
+  it("records nothing when nothing changed", async () => {
+    await updateAccount(testDb, admin.id, bank.id, { name: "Bank", type: "BANK" });
+    expect(await accountAudits()).toEqual([]);
+  });
+
+  it("keeps the money of an account that already has payments", async () => {
+    await testDb.receipt.create({
+      data: { userId: (await makeUser()).id, accountId: bank.id, amount: "500.00", channel: "BANK", receivedAt: new Date(), recordedById: admin.id },
+    });
+    await updateAccount(testDb, admin.id, bank.id, { name: "City Bank", type: "OTHER" });
+    const row = (await accountCollections(testDb)).find((a) => a.id === bank.id)!;
+    expect([row.name, row.type, row.collected.toFixed(2)]).toEqual(["City Bank", "OTHER", "500.00"]);
   });
 });

@@ -6,6 +6,8 @@ import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { accountCollections, totalCollected } from "@/server/services/ledger";
 
+import { EditAccount } from "./edit-account";
+
 // Auth-gated: needs the session before anything renders, so no static shell.
 export const instant = false;
 
@@ -21,15 +23,16 @@ export default async function AccountsPage() {
         <h1 className="text-2xl font-bold sm:text-3xl">Fund accounts</h1>
         <div className="glass overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-ink/5 text-left text-xs tracking-wide text-muted-foreground uppercase"><tr><th className="p-2">Account</th><th className="p-2">Type</th><th className="p-2 text-right">Collected</th><th className="p-2" /></tr></thead>
+            <thead className="bg-ink/5 text-left text-xs tracking-wide text-muted-foreground uppercase"><tr><th className="p-2">Account</th><th className="px-1 py-2 sm:px-2">Type</th><th className="px-1 py-2 text-right sm:px-2">Collected</th><th className="p-2" /></tr></thead>
             <tbody className="divide-y">
               {accounts.map((b) => (
                 <tr key={b.id} className={b.active ? "" : "text-muted-foreground"}>
                   <td className="p-2">{b.name}{b.active ? "" : " (inactive)"}</td>
-                  <td className="p-2">{TYPES.find((t) => t.value === b.type)?.label}</td>
-                  <td className="p-2 text-right tabular-nums">{formatTaka(b.collected.toFixed(2))}</td>
+                  <td className="px-1 py-2 sm:px-2">{TYPES.find((t) => t.value === b.type)?.label}</td>
+                  <td className="px-1 py-2 text-right tabular-nums sm:px-2">{formatTaka(b.collected.toFixed(2))}</td>
                   <td className="p-2">
-                    <div className="flex items-start justify-end gap-2">
+                    <div className="flex flex-wrap items-start justify-end gap-2">
+                      <EditAccount account={{ id: b.id, name: b.name, type: b.type, used: b.used }} types={TYPES} />
                       <ActionForm action={setAccountActiveAction} submit={b.active ? "Deactivate" : "Reactivate"} destructive={b.active}
                         hidden={{ accountId: b.id, active: String(!b.active) }} />
                       {!b.used && (
@@ -42,7 +45,7 @@ export default async function AccountsPage() {
                   </td>
                 </tr>
               ))}
-              <tr className="font-semibold"><td className="p-2" colSpan={2}>Total</td><td className="p-2 text-right tabular-nums">{formatTaka(totalCollected(accounts).toFixed(2))}</td><td /></tr>
+              <tr className="font-semibold"><td className="p-2" colSpan={2}>Total</td><td className="px-1 py-2 text-right tabular-nums sm:px-2">{formatTaka(totalCollected(accounts).toFixed(2))}</td><td /></tr>
             </tbody>
           </table>
         </div>

@@ -17,6 +17,8 @@ export const accountSchema = z.object({
   type: z.enum(["BANK", "BKASH", "CASH", "OTHER"], "Choose a type"),
 });
 
+export const updateAccountSchema = accountSchema.extend({ accountId: id("an account") });
+
 export const accountActiveSchema = z.object({ accountId: id("an account"), active: z.enum(["true", "false"]).transform((v) => v === "true") });
 
 export const EXPENSE_CATEGORIES = ["Medicine", "Dialysis", "Hospital", "Diagnostics", "Surgery", "Transport", "Food", "Shopping", "Others"] as const;

@@ -74,7 +74,7 @@ Prisma 7 · Better Auth · Zod · Brevo (email) · Web Push · Vitest (against a
   - **Apply credit** from an overpayment to the current or an earlier month.
 - **Expenses**: record (category, description, amount, date, reference) and delete. Deletions are
   audited.
-- **Accounts**: bKash, bank and cash fund accounts. Add, deactivate or delete, and see what was
+- **Accounts**: bKash, bank and cash fund accounts. Add, edit (name and type), deactivate or delete, and see what was
   collected in each.
 - **Reports**: money in, money out and net for any date range, by donor and by category, with
   CSV exports.

@@ -60,8 +60,8 @@ export async function collectedByType(db: Pick<PrismaClient, "$queryRaw">, perio
     .filter((x) => x.type !== "OTHER" || x.total.gt(0));
 }
 
-const audit = (tx: Tx, actorId: string, action: string, entityType: string, entityId: string, extra: { after?: object; reason?: string } = {}) =>
-  tx.auditLog.create({ data: { actorId, action, entityType, entityId, after: extra.after, reason: extra.reason } });
+const audit = (tx: Tx, actorId: string, action: string, entityType: string, entityId: string, extra: { before?: object; after?: object; reason?: string } = {}) =>
+  tx.auditLog.create({ data: { actorId, action, entityType, entityId, before: extra.before, after: extra.after, reason: extra.reason } });
 
 // ─── Accounts ────────────────────────────────────────────────────────────────
 
@@ -73,10 +73,33 @@ export async function createAccount(db: Db, actorId: string, input: { name: stri
       return account;
     });
   } catch (err) {
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      throw new ServiceError("An account with that name already exists.");
-    }
-    throw err;
+    throw nameTaken(err);
+  }
+}
+
+const nameTaken = (err: unknown) =>
+  err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002"
+    ? new ServiceError("An account with that name already exists.")
+    : err;
+
+/**
+ * Correct an account's name or type. Payments stay in the account, so reports grouped by account or
+ * type show them under the new ones; the channel printed on past receipts doesn't change.
+ */
+export async function updateAccount(
+  db: Db, actorId: string, accountId: string, input: { name: string; type: AccountCollection["type"] },
+) {
+  try {
+    await db.$transaction(async (tx) => {
+      const [before] = await tx.$queryRaw<{ name: string; type: AccountCollection["type"] }[]>`
+        SELECT name, type::text AS type FROM "FundAccount" WHERE id = ${accountId} FOR UPDATE`;
+      if (!before) throw new ServiceError("Fund account not found; it may have been deleted.");
+      if (before.name === input.name && before.type === input.type) return;
+      await tx.fundAccount.update({ where: { id: accountId }, data: { name: input.name, type: input.type } });
+      await audit(tx, actorId, "ACCOUNT_UPDATED", "FundAccount", accountId, { before, after: { name: input.name, type: input.type } });
+    });
+  } catch (err) {
+    throw nameTaken(err);
   }
 }
 

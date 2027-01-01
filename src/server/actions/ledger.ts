@@ -1,8 +1,8 @@
 "use server";
 
-import { accountActiveSchema, accountSchema, expenseSchema, idSchema } from "@/lib/validation/ledger";
+import { accountActiveSchema, accountSchema, expenseSchema, idSchema, updateAccountSchema } from "@/lib/validation/ledger";
 import { db } from "@/server/db";
-import { createAccount, deleteAccount, deleteExpense, recordExpense, setAccountActive } from "@/server/services/ledger";
+import { createAccount, deleteAccount, deleteExpense, recordExpense, setAccountActive, updateAccount } from "@/server/services/ledger";
 
 import { type ActionState, adminAction } from "./shared";
 
@@ -10,6 +10,9 @@ const paths = ["/admin/accounts", "/admin/expenses", "/admin/receipts", "/admin/
 
 export async function createAccountAction(_: ActionState, f: FormData) {
   return adminAction(accountSchema, f, (actor, i) => createAccount(db, actor, i), "Account added.", paths);
+}
+export async function updateAccountAction(_: ActionState, f: FormData) {
+  return adminAction(updateAccountSchema, f, (actor, { accountId, ...i }) => updateAccount(db, actor, accountId, i), "Saved.", paths);
 }
 export async function setAccountActiveAction(_: ActionState, f: FormData) {
   return adminAction(accountActiveSchema, f, (actor, i) => setAccountActive(db, actor, i.accountId, i.active), "Updated.", paths);
