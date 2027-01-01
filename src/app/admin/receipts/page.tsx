@@ -34,9 +34,9 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/admin/r
   };
   const total = await db.receipt.count({ where: inMonth });
   const { page, pages, skip } = pageFrom(q, total, PER_PAGE);
-  const [donors, accounts, receipts] = await Promise.all([
+  const [donors, allAccounts, receipts] = await Promise.all([
     db.user.findMany({ where: { role: "DONOR", status: { in: ["ACTIVE", "INACTIVE"] } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    db.fundAccount.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.fundAccount.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, active: true } }),
     db.receipt.findMany({
       where: inMonth,
       orderBy: [{ receivedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
@@ -48,6 +48,7 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/admin/r
       },
     }),
   ]);
+  const accounts = allAccounts.filter((a) => a.active); // new payments go into active accounts only
   const today = todayInDhaka();
   const thisMonth = formatPeriod(currentPeriod());
 
@@ -84,14 +85,19 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/admin/r
           {receipts.map((r) => {
             const allocated = r.allocations.reduce((s, a) => s.plus(a.amount), new Prisma.Decimal(0));
             const credit = r.amount.minus(allocated);
-            const otherAccounts = accounts.filter((a) => a.id !== r.accountId);
-            const changeAccount = otherAccounts.length > 0 && (
+            const changeAccount = (
               <EditDialog action={changeReceiptAccountAction} hidden={{ receiptId: r.id }} label="Change account"
                 ariaLabel={`Change account of ${r.user.name}'s payment`} title="Change account">
                 <p className="text-sm text-muted-foreground">
                   <span className="font-medium text-foreground">{r.user.name} · {formatTaka(r.amount)}</span> is in {r.account.name} now.
                 </p>
-                <Field label="Move to"><Select name="accountId" options={otherAccounts.map((a) => ({ value: a.id, label: a.name }))} /></Field>
+                <Field label="Move to">
+                  <Select name="accountId" defaultValue={r.accountId} options={allAccounts.map((a) => ({
+                    value: a.id,
+                    label: `${a.name}${a.id === r.accountId ? " (current)" : a.active ? "" : " (inactive)"}`,
+                    disabled: !a.active && a.id !== r.accountId,
+                  }))} />
+                </Field>
                 <p className="text-xs text-muted-foreground">
                   Nothing else about the payment changes, and the donor gets no email. The old entry stays in this list, crossed out.
                 </p>
