@@ -14,10 +14,12 @@ type Props = {
   destructive?: boolean;
   className?: string;
   children?: React.ReactNode;
+  /** Shown beside the submit button (e.g. another button). */
+  beside?: React.ReactNode;
 };
 
 /** A form bound to an admin Server Action, with inline success/error feedback. */
-export function ActionForm({ action, submit, hidden = {}, destructive, className = "flex flex-wrap items-end gap-2", children }: Props) {
+export function ActionForm({ action, submit, hidden = {}, destructive, className = "flex flex-wrap items-end gap-2", children, beside }: Props) {
   const [state, run, pending] = useActionState(action, null);
   const errors = state?.errors ? Object.values(state.errors) : [];
   return (
@@ -26,6 +28,7 @@ export function ActionForm({ action, submit, hidden = {}, destructive, className
       <div className={className}>
         {children}
         <Button type="submit" size="sm" variant={destructive ? "destructive" : "default"} disabled={pending}>{submit}</Button>
+        {beside}
       </div>
       {(state?.message || errors.length > 0) && (
         <p role={state?.ok ? "status" : "alert"} className={`text-xs ${state?.ok ? "text-muted-foreground" : "text-destructive"}`}>

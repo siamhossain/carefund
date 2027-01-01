@@ -85,6 +85,18 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/admin/r
             const allocated = r.allocations.reduce((s, a) => s.plus(a.amount), new Prisma.Decimal(0));
             const credit = r.amount.minus(allocated);
             const otherAccounts = accounts.filter((a) => a.id !== r.accountId);
+            const changeAccount = otherAccounts.length > 0 && (
+              <EditDialog action={changeReceiptAccountAction} hidden={{ receiptId: r.id }} label="Change account"
+                ariaLabel={`Change account of ${r.user.name}'s payment`} title="Change account">
+                <p className="text-sm text-muted-foreground">
+                  <span className="font-medium text-foreground">{r.user.name} · {formatTaka(r.amount)}</span> is in {r.account.name} now.
+                </p>
+                <Field label="Move to"><Select name="accountId" options={otherAccounts.map((a) => ({ value: a.id, label: a.name }))} /></Field>
+                <p className="text-xs text-muted-foreground">
+                  Nothing else about the payment changes, and the donor gets no email. The old entry stays in this list, crossed out.
+                </p>
+              </EditDialog>
+            );
             return (
               <li key={r.id} className="grid gap-2 p-3">
                 <div className="flex flex-wrap justify-between gap-2">
@@ -112,20 +124,6 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/admin/r
                   )}
                   {!r.voidedAt && (
                     <div className="grid gap-2">
-                      {otherAccounts.length > 0 && (
-                        <div>
-                          <EditDialog action={changeReceiptAccountAction} hidden={{ receiptId: r.id }} label="Change account"
-                            ariaLabel={`Change account of ${r.user.name}'s payment`} title="Change account">
-                            <p className="text-sm text-muted-foreground">
-                              <span className="font-medium text-foreground">{r.user.name} · {formatTaka(r.amount)}</span> is in {r.account.name} now.
-                            </p>
-                            <Field label="Move to"><Select name="accountId" options={otherAccounts.map((a) => ({ value: a.id, label: a.name }))} /></Field>
-                            <p className="text-xs text-muted-foreground">
-                              Nothing else about the payment changes, and the donor gets no email. The old entry stays in this list, crossed out.
-                            </p>
-                          </EditDialog>
-                        </div>
-                      )}
                       {credit.gt(0) && (
                         <ActionForm action={applyCreditAction} submit="Apply credit" hidden={{ receiptId: r.id }}>
                           <Field label="To month"><TextInput name="period" type="month" max={thisMonth} required /></Field>
@@ -133,11 +131,11 @@ export default async function ReceiptsPage({ searchParams }: PageProps<"/admin/r
                       )}
                       {r.confirmationId ? (
                         // From a donor's confirmation: voiding it undoes that verification too.
-                        <ActionForm action={voidReceiptAction} submit="Undo verification" destructive hidden={{ receiptId: r.id }}>
+                        <ActionForm action={voidReceiptAction} submit="Undo verification" destructive hidden={{ receiptId: r.id }} beside={changeAccount}>
                           <Field label="Reason (shown to the donor)"><TextInput name="reason" placeholder="e.g. payment not received" className="w-52" /></Field>
                         </ActionForm>
                       ) : (
-                        <ActionForm action={voidReceiptAction} submit="Void" destructive hidden={{ receiptId: r.id }}>
+                        <ActionForm action={voidReceiptAction} submit="Void" destructive hidden={{ receiptId: r.id }} beside={changeAccount}>
                           <Field label="Void reason"><TextInput name="reason" placeholder="e.g. wrong amount" className="w-44" /></Field>
                         </ActionForm>
                       )}

@@ -1,7 +1,6 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { Pencil } from "lucide-react";
 import { type ReactNode, startTransition, useActionState, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -15,12 +14,12 @@ type FormProps = {
 };
 
 /** A small button that opens a dialog with a form; it closes once the action has saved. */
-export function EditDialog({ label, ariaLabel, title, ...form }: FormProps & { label: string; ariaLabel: string; title: string }) {
+export function EditDialog({ label, ariaLabel, title, ...form }: FormProps & { label: ReactNode; ariaLabel: string; title: string }) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger render={<Button type="button" size="sm" variant="outline" aria-label={ariaLabel} />}>
-        <Pencil /> {label}
+        {label}
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm transition-opacity data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
@@ -46,6 +45,7 @@ function EditForm({ action, hidden, children, onSaved }: FormProps & { onSaved: 
     <form
       className="mt-4 grid gap-4"
       onSubmit={(e) => {
+        e.stopPropagation(); // the dialog may sit inside another form
         e.preventDefault(); // submit by hand: a form `action` would clear what was typed when there's an error
         const form = new FormData(e.currentTarget);
         startTransition(() => run(form));

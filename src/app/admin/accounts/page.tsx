@@ -1,3 +1,5 @@
+import { Pencil } from "lucide-react";
+
 import { ActionForm, Field, Select, TextInput } from "@/components/action-form";
 import { formatTaka } from "@/lib/money";
 import { ConfirmDelete } from "@/components/confirm-delete";
@@ -31,7 +33,7 @@ export default async function AccountsPage() {
                   <td className="px-1 py-2 text-right tabular-nums sm:px-2">{formatTaka(b.collected.toFixed(2))}</td>
                   <td className="p-2">
                     <div className="flex flex-wrap items-start justify-end gap-2">
-                      <EditDialog action={updateAccountAction} hidden={{ accountId: b.id }} label="Edit" ariaLabel={`Edit ${b.name}`} title="Edit account">
+                      <EditDialog action={updateAccountAction} hidden={{ accountId: b.id }} label={<><Pencil /> Edit</>} ariaLabel={`Edit ${b.name}`} title="Edit account">
                         <Field label="Account name"><TextInput name="name" defaultValue={b.name} maxLength={50} required /></Field>
                         <Field label="Type"><Select name="type" defaultValue={b.type} options={TYPES} /></Field>
                         {b.used && (
